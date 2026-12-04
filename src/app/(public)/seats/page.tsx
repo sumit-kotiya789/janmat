@@ -56,7 +56,18 @@ export default async function SeatsPage({
               : `${results.length === 60 ? "First 60" : results.length} seat${results.length === 1 ? "" : "s"} matching “${q}”`}
           </h2>
           {results.length ? (
-            <SeatList seats={results} showState />
+            <SeatList
+              seats={results.map((s) => ({
+                id: s.id,
+                slug: s.slug,
+                number: s.number,
+                name: s.name,
+                nameLocal: s.nameLocal,
+                activity: s.activity,
+                stateSlug: s.state.slug,
+                place: `${s.district} district, ${s.state.name}`,
+              }))}
+            />
           ) : (
             <div className="border-border flex flex-col items-center rounded-[2rem] border border-dashed px-6 py-14 text-center">
               <SearchX className="text-muted-foreground size-10" aria-hidden="true" />

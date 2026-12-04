@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, PauseCircle } from "lucide-react";
 import { getStateWithSeats } from "@/lib/seats/queries";
 import { isFrozen } from "@/lib/seats/freeze";
-import { SeatList } from "@/components/seats/seat-list";
+import { SeatList, type SeatListItem } from "@/components/seats/seat-list";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import { formatDateTime } from "@/lib/utils";
 
@@ -22,11 +22,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function StatePage({ params }: Props) {
   const state = await getStateWithSeats((await params).state);
   if (!state) notFound();
-  const seats = state.constituencies.map((c) => ({ ...c, state: { slug: state.slug } }));
-  // seats arrive sorted by district, so grouping keeps that order (Map.groupBy needs Node 21+)
-  const districts = new Map<string, typeof seats>();
-  for (const s of seats) districts.set(s.district, [...(districts.get(s.district) ?? []), s]);
-  const live = seats.filter((c) => c.activity).length;
+  // Seats arrive sorted by district, so grouping keeps that order (Map.groupBy needs Node 21+).
+  const districts = new Map<string, { local: string | null; seats: SeatListItem[] }>();
+  for (const c of state.constituencies) {
+    const d = districts.get(c.district) ?? { local: c.districtLocal, seats: [] };
+    d.seats.push({
+      id: c.id,
+      slug: c.slug,
+      number: c.number,
+      name: c.name,
+      nameLocal: c.nameLocal,
+      activity: c.activity,
+      stateSlug: state.slug,
+    });
+    districts.set(c.district, d);
+  }
+  const live = state.constituencies.filter((c) => c.activity).length;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-10 pb-24 sm:px-6">
@@ -55,15 +66,12 @@ export default async function StatePage({ params }: Props) {
       ) : null}
 
       <div className="mt-10 space-y-10">
-        {[...districts.keys()].map((district) => (
+        {[...districts].map(([district, d]) => (
           <section key={district} aria-labelledby={`d-${district}`}>
             <h2 id={`d-${district}`} className="mb-3 text-lg font-bold">
-              {district}{" "}
-              <span className="text-muted-foreground text-sm font-normal">
-                {districts.get(district)![0]!.districtLocal ?? ""}
-              </span>
+              {district} <span className="text-muted-foreground text-sm font-normal">{d.local ?? ""}</span>
             </h2>
-            <SeatList seats={districts.get(district)!} />
+            <SeatList seats={d.seats} />
           </section>
         ))}
       </div>

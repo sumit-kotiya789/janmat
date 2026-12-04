@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { effectiveStatus } from "@/lib/elections/status";
@@ -53,7 +54,8 @@ export async function searchSeats(q: string, limit = 60) {
   return seats.map((s) => ({ ...s, activity: activity.get(s.id) ?? null }));
 }
 
-export async function getStateWithSeats(slug: string) {
+/** Cached per request: generateMetadata and the page share one load. */
+export const getStateWithSeats = cache(async (slug: string) => {
   const state = await db.state.findUnique({
     where: { slug },
     include: { constituencies: { orderBy: [{ district: "asc" }, { name: "asc" }] } },
@@ -64,10 +66,10 @@ export async function getStateWithSeats(slug: string) {
     ...state,
     constituencies: state.constituencies.map((c) => ({ ...c, activity: activity.get(c.id) ?? null })),
   };
-}
+});
 
 /** The seat, the slug of its current (upcoming or live) election if any, and its closed elections. */
-export async function getSeat(stateSlug: string, seatSlug: string, now = new Date()) {
+export const getSeat = cache(async (stateSlug: string, seatSlug: string, now = new Date()) => {
   const seat = await db.constituency.findFirst({
     where: { slug: seatSlug, state: { slug: stateSlug } },
     include: { state: true },
@@ -85,4 +87,4 @@ export async function getSeat(stateSlug: string, seatSlug: string, now = new Dat
     current: withStatus.find((e) => e.effective !== "CLOSED") ?? null,
     past: withStatus.filter((e) => e.effective === "CLOSED"),
   };
-}
+});
