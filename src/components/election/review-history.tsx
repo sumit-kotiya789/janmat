@@ -1,5 +1,5 @@
 import { CheckCircle2, FilePenLine, Send, XCircle } from "lucide-react";
-import type { ElectionSnapshot } from "@/lib/elections/dto";
+import type { CandidateFlag, ElectionSnapshot } from "@/lib/elections/dto";
 import { formatDateTime } from "@/lib/utils";
 
 type ReviewAction = {
@@ -12,7 +12,7 @@ type ReviewAction = {
 };
 type Revision = { id: string; version: number; snapshot: unknown; createdAt: Date };
 
-export type CandidateFlag = { candidateId: string; candidateName?: string; field: "photo" | "content"; note: string };
+export type { CandidateFlag };
 
 export function flagsOf(a: { candidateFlags: unknown }): CandidateFlag[] {
   return Array.isArray(a.candidateFlags) ? (a.candidateFlags as CandidateFlag[]) : [];

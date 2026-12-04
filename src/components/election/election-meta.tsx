@@ -16,8 +16,13 @@ export function ElectionSchedule({ startAt, endAt, timezone }: { startAt: string
     <p className="text-muted-foreground inline-flex items-center gap-2 text-sm">
       <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
       <span>
-        <time dateTime={startAt} suppressHydrationWarning>{formatDateTime(startAt, tz)}</time> →{" "}
-        <time dateTime={endAt} suppressHydrationWarning>{formatDateTime(endAt, tz)}</time>
+        <time dateTime={startAt} suppressHydrationWarning>
+          {formatDateTime(startAt, tz)}
+        </time>{" "}
+        →{" "}
+        <time dateTime={endAt} suppressHydrationWarning>
+          {formatDateTime(endAt, tz)}
+        </time>
       </span>
     </p>
   );

@@ -100,3 +100,6 @@ export function snapshotOf(e: Election & { candidates: Candidate[] }) {
   };
 }
 export type ElectionSnapshot = ReturnType<typeof snapshotOf>;
+
+/** Reviewer note on one candidate, stored on ReviewAction.candidateFlags. */
+export type CandidateFlag = { candidateId: string; candidateName?: string; field: "photo" | "content"; note: string };

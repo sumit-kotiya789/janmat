@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
@@ -32,7 +32,12 @@ async function devDeliver(msg: MailMessage) {
   const dir = path.resolve(env().DEV_MAIL_DIR);
   await mkdir(dir, { recursive: true });
   const file = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${msg.to.replace(/[^a-z0-9]/gi, "_")}.json`;
-  await writeFile(path.join(dir, file), JSON.stringify({ ...msg, createdAt: new Date().toISOString() }, null, 2));
+  // Write then rename so tools reading the outbox (tests, scripts) never see a half-written file.
+  await writeFile(
+    path.join(dir, `${file}.tmp`),
+    JSON.stringify({ ...msg, createdAt: new Date().toISOString() }, null, 2),
+  );
+  await rename(path.join(dir, `${file}.tmp`), path.join(dir, file));
   const links = msg.text.match(/https?:\/\/\S+?(?=\)|\s|$)/g) ?? [];
   console.info(
     `[mail:dev] → ${msg.to} | ${msg.subject}${links.length ? `\n           ${links.join("\n           ")}` : ""}`,
