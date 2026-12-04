@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CREATOR
+  STAFF
+  ADMIN
+}
+
+enum ElectionStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  LIVE
+  CLOSED
+  SUSPENDED
+}
+
+enum ResultsVisibility {
+  LIVE
+  AFTER_CLOSE
+}
+
+enum ReviewActionType {
+  APPROVE
+  REJECT
+  REQUEST_CHANGES
+}
+
+enum TokenPurpose {
+  RESET
+  INVITE
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  /// null until an invited staff member sets a password
+  passwordHash    String?
+  role            Role      @default(CREATOR)
+  emailVerifiedAt DateTime?
+  isActive        Boolean   @default(true)
+  failedLogins    Int       @default(0)
+  lockedUntil     DateTime?
+  /// bumped on password change / ban to invalidate existing sessions
+  sessionVersion  Int       @default(0)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  elections          Election[]          @relation("CreatorElections")
+  reviewedElections  Election[]          @relation("ReviewedElections")
+  reviewActions      ReviewAction[]
+  emailVerifications EmailVerification[]
+  passwordResets     PasswordReset[]
+  auditLogs          AuditLog[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model EmailVerification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  otpHash   String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model PasswordReset {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String       @unique
+  purpose   TokenPurpose @default(RESET)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+}
+
+model Election {
+  id                String            @id @default(cuid())
+  creatorId         String
+  creator           User              @relation("CreatorElections", fields: [creatorId], references: [id])
+  slug              String            @unique
+  title             String
+  description       String
+  category          String
+  bannerUrl         String?
+  rules             String?
+  /// IANA zone the creator scheduled in; times are stored in UTC
+  timezone          String            @default("UTC")
+  startAt           DateTime
+  endAt             DateTime
+  resultsVisibility ResultsVisibility @default(AFTER_CLOSE)
+  status            ElectionStatus    @default(DRAFT)
+  maxVotesPerIp     Int               @default(1)
+  submittedAt       DateTime?
+  reviewedById      String?
+  reviewedBy        User?             @relation("ReviewedElections", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt        DateTime?
+  startedNotifiedAt DateTime?
+  closedNotifiedAt  DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  candidates    Candidate[]
+  revisions     ElectionRevision[]
+  reviewActions ReviewAction[]
+  votes         Vote[]
+
+  @@index([status])
+  @@index([startAt, endAt])
+  @@index([creatorId])
+  @@index([category])
+}
+
+model Candidate {
+  id           String   @id @default(cuid())
+  electionId   String
+  election     Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  name         String
+  photoUrl     String
+  partyName    String?
+  partyLogoUrl String?
+  partyColor   String   @default("#6b3bff")
+  tagline      String?
+  bio          String?
+  /// markdown; sanitised to HTML at render time
+  manifesto    String?
+  links        Json     @default("{}")
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  votes Vote[]
+
+  @@index([electionId, sortOrder])
+}
+
+model ElectionRevision {
+  id          String   @id @default(cuid())
+  electionId  String
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  version     Int
+  snapshot    Json
+  createdAt   DateTime @default(now())
+
+  @@unique([electionId, version])
+}
+
+model ReviewAction {
+  id             String           @id @default(cuid())
+  electionId     String
+  election       Election         @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  reviewerId     String
+  reviewer       User             @relation(fields: [reviewerId], references: [id])
+  action         ReviewActionType
+  comment        String?
+  /// [{ candidateId, candidateName, field: "photo" | "content", note }]
+  candidateFlags Json?
+  createdAt      DateTime         @default(now())
+
+  @@index([electionId, createdAt])
+}
+
+/// Immutable: a database trigger rejects UPDATE. Stores no personal data:
+/// only salted SHA-256 hashes scoped to the election.
+model Vote {
+  id              String    @id @default(cuid())
+  electionId      String
+  election        Election  @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  candidateId     String
+  candidate       Candidate @relation(fields: [candidateId], references: [id], onDelete: NoAction)
+  cookieHash      String
+  fingerprintHash String
+  ipHash          String
+  /// 0..maxVotesPerIp-1 — lets the unique index cap votes per network
+  ipSlot          Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  @@unique([electionId, cookieHash])
+  @@unique([electionId, fingerprintHash])
+  @@unique([electionId, ipHash, ipSlot])
+  @@index([electionId, candidateId])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole  String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([action])
+}
+
+model EmailTemplate {
+  key         String   @id
+  subject     String
+  bodyHtml    String
+  updatedAt   DateTime @updatedAt
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

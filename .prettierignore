@@ -1,0 +1,10 @@
+node_modules
+.next
+src/generated
+prisma/migrations
+uploads
+.dev-mail
+test-results
+playwright-report
+package-lock.json
+src/components/ui

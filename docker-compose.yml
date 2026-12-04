@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: inkmark
+      POSTGRES_PASSWORD: inkmark
+      POSTGRES_DB: inkmark
+    ports:
+      # Host port 5455 avoids clashing with a locally installed Postgres on 5432.
+      - "127.0.0.1:5455:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inkmark -d inkmark"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional local SMTP catcher: `docker compose --profile mail up -d`, then open http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["mail"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  pgdata:
