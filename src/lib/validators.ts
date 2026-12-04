@@ -82,7 +82,8 @@ export const slugSchema = z
 export const candidateSchema = z.object({
   id: z.string().max(40).optional(),
   name: trimmed(1, 80, "Name"),
-  photoUrl: uploadUrl,
+  // may be empty while drafting; submissionProblems() requires it before review
+  photoUrl: uploadUrl.or(z.literal("")),
   partyName: z.string().trim().max(80).optional().default(""),
   partyLogoUrl: uploadUrl.optional().or(z.literal("")).default(""),
   partyColor: hexColor,

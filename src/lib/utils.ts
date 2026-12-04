@@ -5,9 +5,13 @@ export function formatNumber(n: number) {
 }
 
 export function formatDateTime(d: Date | string, timeZone?: string) {
+  // dateStyle/timeStyle can't be combined with timeZoneName, so spell the fields out.
   return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     ...(timeZone ? { timeZone, timeZoneName: "short" } : {}),
   }).format(new Date(d));
 }
