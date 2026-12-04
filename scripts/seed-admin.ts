@@ -1,5 +1,5 @@
 // npm run seed:admin — creates or updates the admin account from ADMIN_* env vars.
-import "dotenv/config";
+import "./load-env";
 import { db } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { emailSchema, passwordSchema } from "../src/lib/validators";

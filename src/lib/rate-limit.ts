@@ -9,6 +9,7 @@ export interface RateLimiter {
 }
 
 /** Fixed-window counter held in process memory. */
+// ponytail: per-process limits reset on restart and aren't shared between instances; use Redis when scaling out.
 export class MemoryRateLimiter implements RateLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>();
   private lastSweep = Date.now();

@@ -6,12 +6,29 @@
 //
 //   node server.mjs          → development (Turbopack + HMR)
 //   node server.mjs --prod   → production (run `npm run build` first)
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import nextEnv from "@next/env";
 
 const prod = process.argv.includes("--prod");
 if (prod) process.env.NODE_ENV = "production";
 nextEnv.loadEnvConfig(process.cwd(), !prod);
+
+if (!prod && !existsSync(".env") && !process.env.DATABASE_URL) {
+  // Fresh clone: run on the example values so the quick start needs no manual copy step.
+  (await import("dotenv")).config({ path: ".env.example", quiet: true });
+  console.warn("> No .env found, using .env.example values (development only). Copy it to .env to customise.");
+}
+
+if (prod) {
+  const weak = ["SESSION_SECRET", "VOTER_COOKIE_SECRET", "HASH_SALT", "CRON_SECRET"].filter((k) =>
+    process.env[k]?.includes("change-me"),
+  );
+  if (weak.length) {
+    console.error(`> Refusing to start: replace the example values of ${weak.join(", ")} with random secrets.`);
+    process.exit(1);
+  }
+}
 
 const { default: next } = await import("next");
 

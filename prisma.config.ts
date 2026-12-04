@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./scripts/load-env";
 import { defineConfig, env } from "prisma/config";
 
 export default defineConfig({

@@ -40,7 +40,7 @@ function useFingerprint() {
 async function celebrate(canvas: HTMLCanvasElement, colors: string[]) {
   const { default: confetti } = await import("canvas-confetti");
   // Own canvas, no worker: keeps the strict CSP (no blob: workers) intact.
-  const fire = confetti.create(canvas, { resize: true, useWorker: false });
+  const fire = confetti.create(canvas, { resize: true, useWorker: false, disableForReducedMotion: true });
   const burst = (x: number, angle: number) =>
     fire({ particleCount: 70, spread: 70, startVelocity: 55, angle, origin: { x, y: 0.75 }, colors, ticks: 260 });
   burst(0.15, 60);
