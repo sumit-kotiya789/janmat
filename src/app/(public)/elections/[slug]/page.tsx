@@ -19,7 +19,7 @@ export default async function ElectionPage({ params }: Props) {
   const data = await getPublicElection((await params).slug);
   if (!data) notFound();
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-14 px-4 pt-6 pb-32 sm:px-6">
+    <div className="pb-32">
       <ElectionBody data={data} />
     </div>
   );

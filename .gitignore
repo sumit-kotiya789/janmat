@@ -48,3 +48,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# MapLibre worker, copied on postinstall
+/public/vendor/

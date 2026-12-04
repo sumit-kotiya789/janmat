@@ -336,3 +336,194 @@ html.lenis body {
     transform: translateX(-33.333%);
   }
 }
+
+/* ── Globe (src/components/map/globe.tsx) ─────────────────────────────── */
+.globe-space {
+  background: radial-gradient(120% 90% at 65% 35%, #1c1452 0%, #0b0826 42%, #04030d 100%);
+}
+/* Two star layers at different tile sizes so the repeat isn't visible. */
+.globe-stars {
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent),
+    radial-gradient(1px 1px at 38% 72%, #ffffffc0 50%, transparent),
+    radial-gradient(1.4px 1.4px at 66% 34%, #e9e5ff 50%, transparent),
+    radial-gradient(1px 1px at 84% 86%, #ffffffa0 50%, transparent),
+    radial-gradient(1px 1px at 54% 8%, #ffffff90 50%, transparent),
+    radial-gradient(1.6px 1.6px at 91% 47%, #d8d0ff 50%, transparent),
+    radial-gradient(1px 1px at 22% 58%, #ffffff80 50%, transparent),
+    radial-gradient(1.3px 1.3px at 7% 92%, #fff 50%, transparent);
+  background-size:
+    260px 260px,
+    260px 260px,
+    260px 260px,
+    260px 260px,
+    410px 410px,
+    410px 410px,
+    410px 410px,
+    410px 410px;
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.globe-space .maplibregl-ctrl-attrib {
+  background: rgb(6 4 20 / 0.55);
+  color: rgb(255 255 255 / 0.6);
+  font-size: 10px;
+}
+.globe-space .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.globe-space .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.globe-space .maplibregl-cooperative-gesture-screen {
+  background: rgb(6 4 20 / 0.6);
+  font-family: inherit;
+  font-weight: 600;
+}
+
+/* Seat label: a card on a stem, rising out of the seat. Hidden until the intro lands. */
+.globe-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.globe-pin[data-on] {
+  opacity: 1;
+  transform: none;
+}
+.globe-pin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 14px;
+  padding: 7px 13px;
+  background: rgb(15 12 36 / 0.82);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgb(196 181 253 / 0.35),
+    0 10px 30px -8px rgb(139 109 255 / 0.7);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.globe-pin-card strong {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.globe-pin-card small {
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.65);
+}
+.globe-pin-stem {
+  width: 1.5px;
+  height: 46px;
+  background: linear-gradient(to bottom, rgb(196 181 253 / 0.9), rgb(196 181 253 / 0));
+}
+.globe-pin-dot {
+  width: 10px;
+  height: 10px;
+  margin-bottom: -5px;
+  border-radius: 999px;
+  background: #f5f3ff;
+  box-shadow: 0 0 0 0 rgb(167 139 250 / 0.8);
+  animation: pin-pulse 2.2s ease-out infinite;
+}
+.globe-pin-dot.is-approx {
+  background: #ffc247;
+}
+@keyframes pin-pulse {
+  to {
+    box-shadow: 0 0 0 22px rgb(167 139 250 / 0);
+  }
+}
+
+/* Poll markers on the India globe; the label shows on hover or focus. */
+.globe-marker {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffc247;
+  box-shadow: 0 0 0 3px rgb(255 194 71 / 0.25);
+}
+.globe-marker.is-live {
+  background: #2fd8b4;
+  box-shadow: 0 0 0 3px rgb(47 216 180 / 0.25);
+  animation: live-pulse 2s ease-out infinite;
+}
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(47 216 180 / 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgb(47 216 180 / 0);
+  }
+}
+.globe-marker span {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 4px);
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgb(15 12 36 / 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  pointer-events: none;
+}
+.globe-marker:hover span,
+.globe-marker:focus-visible span {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.globe-marker:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-stars,
+  .globe-pin-dot,
+  .globe-marker.is-live {
+    animation: none;
+  }
+  .globe-pin {
+    transition: none;
+  }
+}
+
+/* Headline over the globe: arrives while the camera is still travelling. */
+.stage-reveal {
+  animation: stage-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.1s both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-reveal {
+    animation: none;
+  }
+}

@@ -9,3 +9,5 @@ playwright-report
 package-lock.json
 src/components/ui
 prisma/data
+public/geo
+public/vendor

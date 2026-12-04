@@ -107,7 +107,7 @@ export function VotingBooth({
   }
 
   return (
-    <section aria-labelledby="ballot-h" className="relative">
+    <section id="ballot" aria-labelledby="ballot-h" className="relative scroll-mt-24">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-stencil text-primary text-base tracking-[0.2em] uppercase">
