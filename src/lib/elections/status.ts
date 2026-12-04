@@ -39,7 +39,8 @@ const TRANSITIONS: Record<ElectionStatus, Partial<Record<ElectionStatus, readonl
   APPROVED: { LIVE: ["SYSTEM"], CLOSED: ["SYSTEM", "ADMIN"], SUSPENDED: ["ADMIN"] },
   LIVE: { CLOSED: ["SYSTEM", "ADMIN"], SUSPENDED: ["ADMIN"] },
   CLOSED: { SUSPENDED: ["ADMIN"] },
-  SUSPENDED: { APPROVED: ["ADMIN"] },
+  // Lifting a suspension restores APPROVED, or PENDING_REVIEW if it was never reviewed.
+  SUSPENDED: { APPROVED: ["ADMIN"], PENDING_REVIEW: ["ADMIN"] },
 };
 
 export function canTransition(from: ElectionStatus, to: ElectionStatus, actor: Actor): boolean {

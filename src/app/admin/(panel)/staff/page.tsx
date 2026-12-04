@@ -22,7 +22,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   };
   const sortable = { name: "name", createdAt: "createdAt", lastLoginAt: "lastLoginAt" } as const;
   const sort = sortable[q.sort as keyof typeof sortable] ?? "createdAt";
-  const [rows, total] = await db.$transaction([
+  const [rows, total] = await Promise.all([
     db.user.findMany({
       where,
       orderBy: { [sort]: q.dir },

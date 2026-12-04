@@ -156,7 +156,14 @@ export const reviewSchema = z
   });
 
 export const adminElectionActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("suspend"), reason: z.string().trim().min(5).max(1000) }),
+  z.object({
+    action: z.literal("suspend"),
+    reason: z
+      .string({ error: "Give a reason. The organiser sees it." })
+      .trim()
+      .min(5, "Give a reason. The organiser sees it.")
+      .max(1000),
+  }),
   z.object({ action: z.literal("unsuspend") }),
   z.object({ action: z.literal("force-close") }),
   z.object({ action: z.literal("set-max-votes-per-ip"), maxVotesPerIp: z.coerce.number().int().min(1).max(10000) }),

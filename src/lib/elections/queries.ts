@@ -56,7 +56,7 @@ export async function listPublicElections(f: PublicListFilter) {
   const pageSize = f.pageSize ?? 12;
   const page = Math.max(1, f.page ?? 1);
   const where = publicWhere(f);
-  const [rows, total] = await db.$transaction([
+  const [rows, total] = await Promise.all([
     db.election.findMany({
       where,
       orderBy: [{ endAt: f.status === "closed" ? "desc" : "asc" }],

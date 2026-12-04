@@ -10,7 +10,9 @@ export type TemplateKey =
   | "campaign_rejected"
   | "changes_requested"
   | "election_started"
-  | "election_closed";
+  | "election_closed"
+  | "election_suspended"
+  | "election_reinstated";
 
 export type TemplateDef = {
   label: string;
@@ -178,6 +180,40 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateDef> = {
       summaryHtml:
         '<ol style="margin:0 0 16px 18px;padding:0;"><li><strong>Priya Raman</strong> — 164 (53%)</li><li>Tomás Okafor — 101 (32%)</li></ol>',
       resultsUrl: "https://example.com/elections/student-council-2026/results",
+    },
+  },
+  election_suspended: {
+    label: "Election suspended",
+    description: "Sent to the creator when an administrator suspends their election.",
+    subject: "“{{title}}” has been suspended",
+    bodyHtml: [
+      h("Your election was suspended"),
+      p("Hi {{name}}, an administrator suspended <strong>{{title}}</strong>. It's hidden from voters for now. Reason:"),
+      quote("{{reason}}"),
+      p("If you think this is a mistake, reply to this email."),
+      p(emailButton("{{dashboardUrl}}", "View campaign")),
+    ].join("\n"),
+    sample: {
+      name: "Asha",
+      title: "Student Council 2026",
+      reason: "We received reports of misleading candidate information.",
+      dashboardUrl: "https://example.com/dashboard",
+    },
+  },
+  election_reinstated: {
+    label: "Election reinstated",
+    description: "Sent to the creator when a suspension is lifted.",
+    subject: "“{{title}}” is back",
+    bodyHtml: [
+      h("Your election is back"),
+      p("Hi {{name}}, the suspension on <strong>{{title}}</strong> has been lifted. Its status is now: {{status}}."),
+      p(emailButton("{{dashboardUrl}}", "View campaign")),
+    ].join("\n"),
+    sample: {
+      name: "Asha",
+      title: "Student Council 2026",
+      status: "Live",
+      dashboardUrl: "https://example.com/dashboard",
     },
   },
 };

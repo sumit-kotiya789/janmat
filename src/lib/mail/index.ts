@@ -124,6 +124,16 @@ export async function sendTemplate(key: TemplateKey, to: string, vars: Record<st
   queue.enqueue({ ...rendered, to, tag: key });
 }
 
+/** Queue an arbitrary (e.g. draft) template, used for admin test sends. */
+export async function sendTemplateRaw(
+  tpl: { subject: string; bodyHtml: string },
+  to: string,
+  vars: Record<string, string | number>,
+  tag: string,
+) {
+  queue.enqueue({ ...(await renderEmail(tpl, vars)), to, tag });
+}
+
 /** Sends one message per recipient so staff addresses are never exposed to each other. */
 export async function notifyStaff(key: TemplateKey, vars: Record<string, string | number>) {
   const settings = await getSettings();
