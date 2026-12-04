@@ -52,6 +52,6 @@ server.on("upgrade", (req, socket, head) => {
 });
 server.listen(port, hostname, () => {
   console.log(
-    `> Inkmark ready on http://localhost:${port} (${prod ? "production" : "development"}, TRUST_PROXY=${trustProxy})`,
+    `> Janmat ready on http://localhost:${port} (${prod ? "production" : "development"}, TRUST_PROXY=${trustProxy})`,
   );
 });

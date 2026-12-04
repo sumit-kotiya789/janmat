@@ -4,9 +4,10 @@ import type { Prisma } from "@/generated/prisma/client";
 
 /** Admin-editable site settings. Each key is stored as its own SiteSetting row. */
 export const settingsSchema = z.object({
-  siteName: z.string().trim().min(2).max(40).catch("Inkmark"),
+  siteName: z.string().trim().min(2).max(40).catch("Janmat"),
   registrationsOpen: z.boolean().catch(true),
-  defaultMaxVotesPerIp: z.number().int().min(1).max(10000).catch(1),
+  // Mobile carriers in India put many phones behind one IPv4 address (CGNAT), so 1 would block real voters.
+  defaultMaxVotesPerIp: z.number().int().min(1).max(10000).catch(5),
   minSecondsOnPage: z.number().int().min(0).max(120).catch(3),
   notifyStaffOnSubmission: z.boolean().catch(true),
   staffNotificationEmails: z.array(z.email()).max(20).catch([]),

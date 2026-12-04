@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { CATEGORIES, PARTY_COLORS } from "@/lib/constants";
+import { PARTY_COLORS } from "@/lib/constants";
 import { candidateSchema, electionDetailsSchema } from "@/lib/validators";
 import { utcToZonedLocal, zonedLocalToUtc } from "@/lib/time";
 import { markdownExcerpt } from "@/lib/text";
-import type { CandidateView, ElectionView } from "@/lib/elections/dto";
+import type { CandidateView, ElectionView, SeatRef } from "@/lib/elections/dto";
 import type { ElectionStatus } from "@/lib/rbac";
 
 const d = electionDetailsSchema.shape;
@@ -14,7 +14,7 @@ export const wizardSchema = z
     title: d.title,
     slug: d.slug,
     description: d.description,
-    category: d.category,
+    seat: z.custom<SeatRef | null>((v) => typeof v === "object" && v !== null && "id" in v, "Choose a seat"),
     bannerUrl: d.bannerUrl,
     rules: d.rules,
     timezone: z.string().min(1, "Choose a time zone"),
@@ -41,7 +41,7 @@ export const DETAIL_FIELDS = [
   "title",
   "slug",
   "description",
-  "category",
+  "seat",
   "bannerUrl",
   "rules",
   "timezone",
@@ -68,7 +68,7 @@ export function blankCandidate(index: number): CandidateFormValue {
   };
 }
 
-export function emptyWizard(timezone: string): WizardValues {
+export function emptyWizard(timezone: string, seat: SeatRef | null = null): WizardValues {
   const now = Date.now();
   const start = new Date(Math.ceil((now + 24 * 3600_000) / 3600_000) * 3600_000);
   const end = new Date(start.getTime() + 3 * 24 * 3600_000);
@@ -76,7 +76,7 @@ export function emptyWizard(timezone: string): WizardValues {
     title: "",
     slug: "",
     description: "",
-    category: CATEGORIES[0],
+    seat,
     bannerUrl: "",
     rules: "",
     timezone,
@@ -93,7 +93,7 @@ export function toPayload(v: WizardValues) {
     title: v.title,
     slug: v.slug || "",
     description: v.description,
-    category: v.category,
+    constituencyId: v.seat?.id ?? "",
     bannerUrl: v.bannerUrl || "",
     rules: v.rules || "",
     timezone: v.timezone,
@@ -143,7 +143,17 @@ export function toPreview(v: WizardValues, status: ElectionStatus, id = "draft")
     slug: v.slug || "your-election",
     title: v.title || "Your election title",
     description: v.description || "Describe what voters are deciding and who can take part.",
-    category: v.category,
+    seat: v.seat ?? {
+      id: "",
+      number: 0,
+      name: "Your seat",
+      nameLocal: null,
+      slug: "",
+      district: "",
+      stateSlug: "",
+      stateName: "State",
+    },
+    frozenUntil: null,
     bannerUrl: v.bannerUrl || null,
     rules: v.rules || null,
     timezone: v.timezone,

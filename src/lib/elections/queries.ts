@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { HttpError, notFound } from "@/lib/http-error";
 import { can, type AuthUser } from "@/lib/rbac";
-import { toElectionView } from "@/lib/elections/dto";
+import { SEAT_INCLUDE, toElectionView, toSeatRef } from "@/lib/elections/dto";
+import { isFrozen } from "@/lib/seats/freeze";
 import { effectiveStatus } from "@/lib/elections/status";
 
 /** Election the user may see privately (owner, staff or admin) with everything the detail pages need. */
@@ -11,6 +12,7 @@ export async function getPrivateElection(user: AuthUser, id: string) {
     where: { id },
     include: {
       candidates: { orderBy: { sortOrder: "asc" } },
+      ...SEAT_INCLUDE,
       creator: { select: { id: true, name: true, email: true } },
       reviewActions: {
         orderBy: { createdAt: "desc" },
@@ -25,7 +27,7 @@ export async function getPrivateElection(user: AuthUser, id: string) {
   return { ...election, view: toElectionView(election), effective: effectiveStatus(election) };
 }
 
-export type PublicListFilter = { q?: string; status?: string; category?: string; page?: number; pageSize?: number };
+export type PublicListFilter = { q?: string; status?: string; state?: string; page?: number; pageSize?: number };
 
 /** Time-aware filter for public listings: status in DB may lag the clock until the scheduler runs. */
 export function publicWhere(f: PublicListFilter, now = new Date()): Prisma.ElectionWhereInput {
@@ -38,11 +40,12 @@ export function publicWhere(f: PublicListFilter, now = new Date()): Prisma.Elect
   return {
     AND: [
       f.status && byPhase[f.status] ? byPhase[f.status]! : { status: { in: ["APPROVED", "LIVE", "CLOSED"] } },
-      f.category ? { category: f.category } : {},
+      f.state ? { constituency: { state: { slug: f.state } } } : {},
       f.q
         ? {
             OR: [
               { title: { contains: f.q, mode: "insensitive" } },
+              { constituency: { search: { contains: f.q.toLowerCase() } } },
               { description: { contains: f.q, mode: "insensitive" } },
               { candidates: { some: { name: { contains: f.q, mode: "insensitive" } } } },
             ],
@@ -67,7 +70,7 @@ export async function listPublicElections(f: PublicListFilter) {
         slug: true,
         title: true,
         description: true,
-        category: true,
+        constituency: { include: { state: true } },
         bannerUrl: true,
         startAt: true,
         endAt: true,
@@ -87,8 +90,11 @@ export async function listPublicElections(f: PublicListFilter) {
     total,
     page,
     pageSize,
-    items: rows.map((r) => ({
+    items: rows.map(({ constituency, ...r }) => ({
       ...r,
+      seat: toSeatRef(constituency),
+      // vote counts stay hidden during an election-law freeze
+      _count: { ...r._count, votes: isFrozen(constituency.state) ? null : r._count.votes },
       status: effectiveStatus(r),
       startAt: r.startAt.toISOString(),
       endAt: r.endAt.toISOString(),
@@ -101,8 +107,22 @@ export type PublicElectionCard = Awaited<ReturnType<typeof listPublicElections>>
 export async function getPublicElection(slug: string) {
   const election = await db.election.findUnique({
     where: { slug },
-    include: { candidates: { orderBy: { sortOrder: "asc" } }, _count: { select: { votes: true } } },
+    include: { candidates: { orderBy: { sortOrder: "asc" } }, ...SEAT_INCLUDE, _count: { select: { votes: true } } },
   });
   if (!election || !["APPROVED", "LIVE", "CLOSED"].includes(election.status)) return null;
-  return { view: toElectionView(election), votes: election._count.votes, maxVotesPerIp: election.maxVotesPerIp };
+  const view = toElectionView(election);
+  return { view, votes: view.frozenUntil ? null : election._count.votes, maxVotesPerIp: election.maxVotesPerIp };
+}
+
+/** The upcoming or live election on a seat (by the clock, not just the stored status), if any. */
+export async function activeElectionOnSeat(constituencyId: string, excludeId?: string, now = new Date()) {
+  return db.election.findFirst({
+    where: {
+      constituencyId,
+      status: { in: ["APPROVED", "LIVE"] },
+      endAt: { gt: now },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true, slug: true, title: true, status: true, startAt: true, endAt: true, timezone: true },
+  });
 }

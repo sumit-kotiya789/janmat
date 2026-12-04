@@ -5,10 +5,11 @@ import { audit } from "@/lib/audit";
 import { HttpError, notFound } from "@/lib/http-error";
 import { assertCan, can, type AuthUser } from "@/lib/rbac";
 import { canTransition } from "@/lib/elections/status";
-import { snapshotOf } from "@/lib/elections/dto";
+import { SEAT_INCLUDE, seatLabel, snapshotOf, toSeatRef } from "@/lib/elections/dto";
+import { activeElectionOnSeat } from "@/lib/elections/queries";
 import { getSettings } from "@/lib/settings";
 import { isValidTimeZone } from "@/lib/time";
-import { slugify } from "@/lib/utils";
+import { formatDateTime, slugify } from "@/lib/utils";
 import { MIN_CANDIDATES } from "@/lib/constants";
 import { appUrl, notifyStaff, sendTemplate } from "@/lib/mail";
 import type { electionSchema } from "@/lib/validators";
@@ -45,12 +46,16 @@ async function resolveSlug(input: ElectionData, excludeId?: string) {
   return uniqueSlug(input.title, excludeId);
 }
 
-function electionFields(input: ElectionData) {
+async function electionFields(input: ElectionData) {
   if (!isValidTimeZone(input.timezone)) throw new HttpError(400, "Choose a valid time zone.");
+  const seat = await db.constituency.findUnique({ where: { id: input.constituencyId }, select: { id: true } });
+  if (!seat) {
+    throw new HttpError(400, "Choose a seat from the list.", { fieldErrors: { constituencyId: ["Choose a seat"] } });
+  }
   return {
     title: input.title,
     description: input.description,
-    category: input.category,
+    constituencyId: seat.id,
     bannerUrl: input.bannerUrl || null,
     rules: input.rules || null,
     timezone: input.timezone,
@@ -79,11 +84,12 @@ function candidateFields(c: ElectionData["candidates"][number], sortOrder: numbe
 export async function createElection(user: AuthUser, input: ElectionData, ip?: string) {
   assertCan(can.createElection(user), "Verify your email address before creating campaigns.");
   const slug = await resolveSlug(input);
+  const fields = await electionFields(input);
   const { defaultMaxVotesPerIp } = await getSettings();
   const election = await db.$transaction(async (tx) => {
     const created = await tx.election.create({
       data: {
-        ...electionFields(input),
+        ...fields,
         slug,
         creatorId: user.id,
         maxVotesPerIp: defaultMaxVotesPerIp,
@@ -110,7 +116,7 @@ export async function createElection(user: AuthUser, input: ElectionData, ip?: s
 export async function updateElection(user: AuthUser, id: string, input: ElectionData, ip?: string) {
   const existing = await db.election.findUnique({
     where: { id },
-    include: { candidates: true, _count: { select: { votes: true } } },
+    include: { candidates: true, ...SEAT_INCLUDE, _count: { select: { votes: true } } },
   });
   if (!existing) throw notFound("That election");
   assertCan(
@@ -120,6 +126,7 @@ export async function updateElection(user: AuthUser, id: string, input: Election
       : "This campaign is locked while it's in review or after approval.",
   );
   const slug = await resolveSlug(input, id);
+  const fields = await electionFields(input);
   const keepIds = new Set(input.candidates.map((c) => c.id).filter(Boolean) as string[]);
   const existingIds = new Set(existing.candidates.map((c) => c.id));
 
@@ -132,8 +139,8 @@ export async function updateElection(user: AuthUser, id: string, input: Election
     }
     const updated = await tx.election.update({
       where: { id },
-      data: { ...electionFields(input), slug },
-      include: { candidates: true },
+      data: { ...fields, slug },
+      include: { candidates: true, ...SEAT_INCLUDE },
     });
     await audit(
       {
@@ -169,7 +176,10 @@ export function submissionProblems(
 }
 
 export async function submitElection(user: AuthUser, id: string, ip?: string) {
-  const election = await db.election.findUnique({ where: { id }, include: { candidates: true, creator: true } });
+  const election = await db.election.findUnique({
+    where: { id },
+    include: { candidates: true, creator: true, ...SEAT_INCLUDE },
+  });
   if (!election) throw notFound("That election");
   // Ownership first (so outsiders learn nothing about status), then whether the status allows submitting.
   assertCan(user.role === "CREATOR" && user.id === election.creatorId, "Only the organiser can submit this campaign.");
@@ -179,6 +189,16 @@ export async function submitElection(user: AuthUser, id: string, ip?: string) {
   assertCan(can.submitElection(user, election), "Confirm your email before submitting.");
   const problems = submissionProblems(election);
   if (problems.length) throw new HttpError(400, problems[0]!, { fieldErrors: { _form: problems } });
+  // Only one election per seat can be upcoming or live, so there's no point queueing a second one.
+  const busy = await activeElectionOnSeat(election.constituencyId, id);
+  if (busy) {
+    const seat = seatLabel(toSeatRef(election.constituency));
+    throw new HttpError(
+      409,
+      `${seat} already has an election ("${busy.title}") until ${formatDateTime(busy.endAt, busy.timezone)}. Submit yours after it closes.`,
+      { code: "SEAT_BUSY" },
+    );
+  }
 
   await db.$transaction(async (tx) => {
     const version = (await tx.electionRevision.count({ where: { electionId: id } })) + 1;

@@ -1,31 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { Eye, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, fieldProps } from "@/components/forms/field";
 import { ImageUpload } from "@/components/creator/image-upload";
+import { SeatPicker } from "@/components/creator/seat-picker";
 import type { WizardValues } from "@/components/creator/wizard-model";
-import { CATEGORIES } from "@/lib/constants";
 import { slugify, cn } from "@/lib/utils";
-
-const selectCls =
-  "h-11 w-full rounded-xl border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
   const { register, control, setValue, formState } = useFormContext<WizardValues>();
   const e = formState.errors;
   const [slugTouched, setSlugTouched] = useState(Boolean(useWatch({ control, name: "slug" })));
   const description = useWatch({ control, name: "description" }) ?? "";
-  const zones = useMemo(() => {
-    try {
-      return Intl.supportedValuesOf("timeZone");
-    } catch {
-      return ["UTC"];
-    }
-  }, []);
 
   const titleReg = register("title", {
     onChange: (ev: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,11 +25,26 @@ export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
 
   return (
     <div className="space-y-6">
+      <Field
+        label="Vidhan Sabha seat"
+        htmlFor="seat"
+        error={e.seat?.message}
+        hint="Each seat can have one upcoming or live election at a time."
+      >
+        <Controller
+          control={control}
+          name="seat"
+          render={({ field }) => (
+            <SeatPicker id="seat" value={field.value ?? null} onChange={field.onChange} invalid={Boolean(e.seat)} />
+          )}
+        />
+      </Field>
+
       <Field label="Election title" htmlFor="title" error={e.title?.message}>
         <Input
           {...titleReg}
           {...fieldProps("title", e.title?.message)}
-          placeholder="Student Council 2026"
+          placeholder="Lucknow Central Janmat 2027"
           className="font-display h-12 rounded-xl text-2xl font-bold"
         />
       </Field>
@@ -61,7 +66,7 @@ export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
             {...fieldProps("slug", e.slug?.message, true)}
             disabled={slugLocked}
             className="h-full flex-1 bg-transparent px-2 text-sm outline-none disabled:opacity-60"
-            placeholder="student-council-2026"
+            placeholder="lucknow-central-2027"
           />
         </div>
       </Field>
@@ -77,40 +82,13 @@ export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
           {...fieldProps("description", e.description?.message)}
           rows={5}
           maxLength={4000}
-          placeholder="What are voters deciding? Who is eligible? Why does it matter?"
+          placeholder="Who are the likely candidates, and what does this seat care about this time?"
           className="rounded-xl"
         />
       </Field>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <Field label="Category" htmlFor="category" error={e.category?.message}>
-          <select {...register("category")} {...fieldProps("category", e.category?.message)} className={selectCls}>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="Time zone"
-          htmlFor="timezone"
-          error={e.timezone?.message}
-          hint="Voters see times in their own zone."
-        >
-          <select
-            {...register("timezone")}
-            {...fieldProps("timezone", e.timezone?.message, true)}
-            className={selectCls}
-          >
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Voting opens" htmlFor="startLocal" error={e.startLocal?.message}>
+        <Field label="Voting opens (IST)" htmlFor="startLocal" error={e.startLocal?.message}>
           <Input
             {...register("startLocal")}
             {...fieldProps("startLocal", e.startLocal?.message)}
@@ -118,7 +96,7 @@ export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
             className="h-11 rounded-xl"
           />
         </Field>
-        <Field label="Voting closes" htmlFor="endLocal" error={e.endLocal?.message}>
+        <Field label="Voting closes (IST)" htmlFor="endLocal" error={e.endLocal?.message}>
           <Input
             {...register("endLocal")}
             {...fieldProps("endLocal", e.endLocal?.message)}
@@ -196,7 +174,7 @@ export function StepDetails({ slugLocked }: { slugLocked?: boolean }) {
           {...fieldProps("rules", e.rules?.message)}
           rows={4}
           maxLength={4000}
-          placeholder="Eligibility, how ties are handled, who to contact…"
+          placeholder="Who should vote here, how to report a problem…"
           className="rounded-xl"
         />
       </Field>

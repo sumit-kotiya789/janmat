@@ -7,7 +7,8 @@ import { StatusBadge } from "@/components/election/status-badge";
 import { ElectionCountdown } from "@/components/election/election-countdown";
 import { InkDrop } from "@/components/layout/logo";
 import { appUrl } from "@/lib/mail";
-import { formatNumber } from "@/lib/utils";
+import { SITE_NAME } from "@/lib/constants";
+import { formatDateTime, formatNumber } from "@/lib/utils";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -15,7 +16,14 @@ export const metadata: Metadata = { robots: { index: false } };
 export default async function EmbedPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [e, results] = await Promise.all([
-    db.election.findUnique({ where: { slug }, select: { title: true, category: true, status: true } }),
+    db.election.findUnique({
+      where: { slug },
+      select: {
+        title: true,
+        status: true,
+        constituency: { select: { name: true, state: { select: { name: true } } } },
+      },
+    }),
     getPublicResults(slug),
   ]);
   if (!e || !results) notFound();
@@ -27,13 +35,19 @@ export default async function EmbedPage({ params }: { params: Promise<{ slug: st
       <div className="mesh-bg grain absolute inset-0 -z-10 opacity-60" />
       <div className="flex items-center justify-between gap-2">
         <StatusBadge status={results.status} className="bg-white/10 text-white ring-white/25" />
-        <span className="text-xs font-semibold text-white/70">{e.category}</span>
+        <span className="text-xs font-semibold text-white/70">
+          {e.constituency.name}, {e.constituency.state.name}
+        </span>
       </div>
       <h1 className="font-display mt-3 text-4xl leading-[0.9] font-extrabold">{e.title}</h1>
       <div className="mt-4">
         <ElectionCountdown status={results.status} startAt={results.startAt} endAt={results.endAt} />
       </div>
-      {top.length ? (
+      {results.frozenUntil ? (
+        <p className="mt-4 text-sm text-white/70">
+          Paused for the election silence period until {formatDateTime(results.frozenUntil, "Asia/Kolkata")}.
+        </p>
+      ) : top.length ? (
         <ol className="mt-4 space-y-2">
           {top.map((r) => (
             <li key={r.id} className="text-sm">
@@ -61,7 +75,7 @@ export default async function EmbedPage({ params }: { params: Promise<{ slug: st
           <ArrowUpRight className="size-4" />
         </a>
         <span className="inline-flex items-center gap-1 text-xs text-white/60">
-          <InkDrop className="size-4" /> Inkmark
+          <InkDrop className="size-4" /> {SITE_NAME} · unofficial opinion poll
         </span>
       </div>
     </div>

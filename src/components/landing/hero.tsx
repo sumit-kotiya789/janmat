@@ -11,7 +11,7 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { CountUp } from "@/components/animation/count-up";
 import { InkDrop } from "@/components/layout/logo";
 import { BallotArt } from "@/components/layout/ballot-art";
@@ -142,7 +142,7 @@ export function Hero({ stats }: { stats: Stats }) {
             animate={{ opacity: 1, y: 0 }}
             className="bg-card/70 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold shadow-sm ring-1 ring-black/5 backdrop-blur"
           >
-            <Sparkles className="text-primary size-4" /> Community elections, made joyful
+            <Sparkles className="text-primary size-4" /> Janmat for all 4,123 Vidhan Sabha seats
           </motion.p>
           <h1 className="font-display mt-6 text-[clamp(4.2rem,11vw,9.5rem)] leading-[0.82] font-extrabold tracking-tight">
             {["Every", "voice,"].map((w, i) => (
@@ -189,8 +189,8 @@ export function Hero({ stats }: { stats: Stats }) {
             transition={{ delay: 0.55 }}
             className="text-muted-foreground mt-8 max-w-xl text-lg sm:text-xl"
           >
-            Run a vote for your club, class, society or community in minutes. Voters just open the link: no sign-up, one
-            vote each, results that count up live.
+            Find your Vidhan Sabha seat and say who you back. No sign-up, one vote each, results that count up live. An
+            unofficial opinion poll, not an official election.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -198,23 +198,43 @@ export function Hero({ stats }: { stats: Stats }) {
             transition={{ delay: 0.7 }}
             className="mt-9 flex flex-wrap gap-3"
           >
+            <form action="/seats" method="get" role="search" className="flex w-full max-w-xl gap-2">
+              <label htmlFor="hero-q" className="sr-only">
+                Search your Vidhan Sabha seat
+              </label>
+              <div className="relative flex-1">
+                <Search
+                  className="text-muted-foreground absolute top-1/2 left-4 size-5 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <input
+                  id="hero-q"
+                  name="q"
+                  type="search"
+                  required
+                  minLength={2}
+                  placeholder="Seat or district, e.g. Lucknow / लखनऊ"
+                  className="bg-card h-14 w-full rounded-2xl pr-4 pl-12 text-lg shadow-sm ring-1 ring-black/10 outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary)]/40"
+                />
+              </div>
+              <button
+                type="submit"
+                className="group bg-primary text-primary-foreground inline-flex h-14 items-center gap-2 rounded-2xl px-6 text-lg font-bold shadow-[0_18px_40px_-14px_var(--primary)] transition hover:-translate-y-1"
+              >
+                Find
+                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+              </button>
+            </form>
             <Link
-              href="/elections"
-              className="group bg-primary text-primary-foreground inline-flex h-14 items-center gap-2 rounded-2xl px-7 text-lg font-bold shadow-[0_18px_40px_-14px_var(--primary)] transition hover:-translate-y-1"
+              href="/seats"
+              className="text-muted-foreground hover:text-foreground inline-flex h-10 items-center text-sm font-semibold underline-offset-4 hover:underline"
             >
-              Browse elections
-              <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <Link
-              href="/register"
-              className="bg-card/80 inline-flex h-14 items-center rounded-2xl px-7 text-lg font-bold shadow-sm ring-1 ring-black/5 backdrop-blur transition hover:-translate-y-1"
-            >
-              Run an election
+              Or browse by state
             </Link>
           </motion.div>
           <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6">
             {[
-              { label: "Elections run", value: stats.elections },
+              { label: "Polls run", value: stats.elections },
               { label: "Votes cast", value: stats.votes },
               { label: "Live right now", value: stats.liveNow },
             ].map((st) => (

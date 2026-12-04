@@ -10,7 +10,7 @@ import { CountUp } from "@/components/animation/count-up";
 import { Countdown } from "@/components/election/countdown";
 import { StatusBadge } from "@/components/election/status-badge";
 import type { ResultsPayload, ResultRow } from "@/lib/elections/results";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 const ResultsDonut = dynamic(() => import("@/components/results/results-donut"), {
   ssr: false,
@@ -238,17 +238,25 @@ function Sealed({ data, slug }: { data: ResultsPayload; slug: string }) {
         >
           <LockKeyhole className="size-9" />
         </motion.div>
-        <h2 className="font-display mt-6 text-5xl leading-none font-extrabold">Results are sealed</h2>
+        <h2 className="font-display mt-6 text-5xl leading-none font-extrabold">
+          {data.frozenUntil ? "Results are paused" : "Results are sealed"}
+        </h2>
         <p className="text-muted-foreground mt-3 max-w-md">
-          {data.status === "APPROVED"
-            ? "Voting hasn't started yet."
-            : "The organiser chose to reveal the count when voting closes. Check back then."}
+          {data.frozenUntil
+            ? `Election law bans publishing poll results around polling day, so voting and results in this state are paused until ${formatDateTime(data.frozenUntil, "Asia/Kolkata")}.`
+            : data.status === "APPROVED"
+              ? "Voting hasn't started yet."
+              : "The organiser chose to reveal the count when voting closes. Check back then."}
         </p>
-        <p className="font-display mt-8 text-7xl leading-none font-extrabold tabular-nums">
-          <CountUp value={data.totalVotes} />
-        </p>
-        <p className="text-muted-foreground text-sm font-semibold">votes cast so far</p>
-        {data.status !== "CLOSED" ? (
+        {data.frozenUntil ? null : (
+          <>
+            <p className="font-display mt-8 text-7xl leading-none font-extrabold tabular-nums">
+              <CountUp value={data.totalVotes} />
+            </p>
+            <p className="text-muted-foreground text-sm font-semibold">votes cast so far</p>
+          </>
+        )}
+        {data.status !== "CLOSED" && !data.frozenUntil ? (
           <Link
             href={`/elections/${slug}`}
             className="bg-primary text-primary-foreground mt-8 inline-flex h-12 items-center gap-2 rounded-xl px-6 font-bold transition hover:-translate-y-0.5"

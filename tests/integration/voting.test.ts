@@ -6,12 +6,15 @@ import { db } from "@/lib/db";
 import { castVote, hasVoted, type VoteInput } from "@/lib/voting/service";
 import { issueFormToken } from "@/lib/voting/form-token";
 import { issueVoterToken } from "@/lib/voting/voter-token";
+import { testState } from "./fixtures";
 
 const HOUR = 3_600_000;
 let creatorId: string;
 const created: string[] = [];
+let fx: Awaited<ReturnType<typeof testState>>;
 
 beforeAll(async () => {
+  fx = await testState();
   const u = await db.user.create({
     data: { name: "Vitest Organiser", email: `vitest-${randomUUID()}@example.com`, role: "CREATOR" },
   });
@@ -20,6 +23,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.election.deleteMany({ where: { id: { in: created } } });
+  await fx.cleanup();
   await db.user.delete({ where: { id: creatorId } });
   await db.$disconnect();
 });
@@ -34,7 +38,7 @@ async function election(
       slug: `vitest-${randomUUID()}`,
       title: "Vitest election",
       description: "Created by the integration tests.",
-      category: "Other",
+      constituencyId: (await fx.seat()).id,
       status: over.status ?? "LIVE",
       startAt: over.startAt ?? new Date(now - HOUR),
       endAt: over.endAt ?? new Date(now + HOUR),

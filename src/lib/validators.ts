@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIES, MAX_CANDIDATES, MIN_CANDIDATES } from "@/lib/constants";
+import { MAX_CANDIDATES, MIN_CANDIDATES } from "@/lib/constants";
 
 // ─── Shared ────────────────────────────────────────────────────────────
 const trimmed = (min: number, max: number, label: string) =>
@@ -107,7 +107,7 @@ export const electionDetailsSchema = z.object({
   title: trimmed(4, 120, "Title"),
   slug: slugSchema.optional().or(z.literal("")),
   description: trimmed(20, 4000, "Description"),
-  category: z.enum(CATEGORIES, "Choose a category"),
+  constituencyId: z.string("Choose a seat").trim().min(1, "Choose a seat").max(40),
   bannerUrl: uploadUrl.optional().or(z.literal("")).default(""),
   rules: z.string().trim().max(4000).optional().default(""),
   timezone: z.string().trim().min(1).max(64).default("UTC"),
@@ -169,6 +169,22 @@ export const adminElectionActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set-max-votes-per-ip"), maxVotesPerIp: z.coerce.number().int().min(1).max(10000) }),
 ]);
 
+export const freezeSchema = z
+  .object({
+    stateIds: z.array(z.string().max(40)).min(1, "Pick at least one state").max(50),
+    /** both null clears the freeze */
+    frozenFrom: z.coerce.date().nullable(),
+    frozenUntil: z.coerce.date().nullable(),
+  })
+  .refine((v) => (v.frozenFrom === null) === (v.frozenUntil === null), {
+    message: "Set both the start and the end, or clear both",
+    path: ["frozenUntil"],
+  })
+  .refine((v) => !v.frozenFrom || !v.frozenUntil || v.frozenUntil > v.frozenFrom, {
+    message: "The freeze must end after it starts",
+    path: ["frozenUntil"],
+  });
+
 export const userActionSchema = z.object({
   action: z.enum(["ban", "unban", "resend-verification"]),
 });
@@ -199,5 +215,5 @@ export const listQuerySchema = z.object({
   dir: z.enum(["asc", "desc"]).optional().default("desc"),
   status: z.string().max(40).optional().default(""),
   role: z.string().max(20).optional().default(""),
-  category: z.string().max(40).optional().default(""),
+  state: z.string().max(10).optional().default(""),
 });

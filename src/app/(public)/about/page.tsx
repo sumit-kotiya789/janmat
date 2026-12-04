@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Cookie, Fingerprint, Network, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Cookie, Fingerprint, Landmark, Network, ShieldCheck } from "lucide-react";
 import { Reveal } from "@/components/animation/reveal";
+import { DISCLAIMER, SITE_NAME } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "How voting works, how we stop double-voting, and what this platform is (and isn't) for.",
+  description: "How seat polls work, how we stop double-voting, and why this is not an official election.",
 };
 
 const FAQ = [
   {
     q: "Do voters need an account?",
-    a: "No. Anyone with the link can vote while the election is open. Only organisers register, so we can contact them about their campaign.",
+    a: "No. Anyone can vote while a poll is open. Only people who start a poll register, so we can contact them about it.",
   },
   {
     q: "Can I change my vote?",
@@ -23,11 +24,15 @@ const FAQ = [
   },
   {
     q: "When are results shown?",
-    a: "The organiser chooses: live while voting is open, or sealed until the election closes. Either way, everyone sees the final count at the end.",
+    a: "The person who started the poll chooses: live while voting is open, or sealed until it closes. Around polling day results pause for the whole state, as election law requires.",
   },
   {
-    q: "Why does my election need approval?",
-    a: "A reviewer checks every election before it goes public to keep the platform friendly and fair. If something needs fixing you'll get specific notes and can resubmit.",
+    q: "Can a seat have more than one poll?",
+    a: "Not at the same time. Each Vidhan Sabha seat has at most one upcoming or live poll. Once it closes, anyone can start the next one.",
+  },
+  {
+    q: "Why does my poll need approval?",
+    a: "A reviewer checks every poll before it goes public: that it's for the right seat, the main candidates are all on the ballot and nothing is abusive. If something needs fixing you'll get specific notes and can resubmit.",
   },
 ];
 
@@ -36,12 +41,35 @@ export default function AboutPage() {
     <div className="mx-auto w-full max-w-5xl px-4 pt-12 pb-28 sm:px-6">
       <Reveal>
         <p className="font-stencil text-primary text-lg tracking-[0.2em] uppercase">How it works</p>
-        <h1 className="font-display text-7xl leading-[0.85] font-extrabold sm:text-8xl">Fair, fast, and friendly.</h1>
+        <h1 className="font-display text-7xl leading-[0.85] font-extrabold sm:text-8xl">Janmat, seat by seat.</h1>
         <p className="text-muted-foreground mt-6 max-w-2xl text-xl">
-          Inkmark runs community elections for clubs, classes, societies, awards and polls. Organisers build a ballot, a
-          reviewer approves it, and voters take part with a single tap.
+          {SITE_NAME} runs public opinion polls for every Vidhan Sabha seat in India. Anyone can start a poll for a
+          seat, a reviewer approves it, and voters take part with a single tap.
         </p>
       </Reveal>
+
+      <section id="legal" aria-labelledby="legal-h" className="mt-16 scroll-mt-24">
+        <Reveal>
+          <div className="border-border bg-card flex gap-4 rounded-3xl border p-6">
+            <Landmark className="text-primary mt-1 size-6 shrink-0" aria-hidden="true" />
+            <div className="space-y-3">
+              <h2 id="legal-h" className="text-lg font-bold">
+                Not an official election{" "}
+                <span className="bg-upcoming/15 ml-2 rounded-md px-2 py-0.5 align-middle text-xs font-semibold">
+                  Draft text, pending legal review
+                </span>
+              </h2>
+              <p>{DISCLAIMER}</p>
+              <p className="text-muted-foreground">
+                Election law (Sections 126 and 126A of the Representation of the People Act, 1951) bans publishing
+                opinion-poll and exit-poll results around polling. During those periods voting and results are paused
+                for the whole state, including past results. Content about candidates is moderated, and anything
+                defamatory is removed.
+              </p>
+            </div>
+          </div>
+        </Reveal>
+      </section>
 
       <section id="integrity" aria-labelledby="integrity-h" className="mt-20 scroll-mt-24">
         <Reveal>
@@ -69,7 +97,7 @@ export default function AboutPage() {
             {
               icon: Network,
               title: "Network address",
-              body: "Each election allows a set number of votes per network (1 by default). Shared Wi-Fi such as a campus may need a higher limit.",
+              body: "Each poll allows a few votes per network (5 by default), because mobile carriers put many phones behind one address.",
             },
           ].map((f, i) => (
             <Reveal key={f.title} delay={i * 0.08}>
@@ -87,11 +115,10 @@ export default function AboutPage() {
             <div>
               <h3 className="text-lg font-bold">The honest limits</h3>
               <p className="mt-1">
-                This is <strong>low-to-medium security</strong>, designed for community votes. A determined person with
+                This is <strong>low-to-medium security</strong>. Voters don&apos;t sign up, so a determined person with
                 several devices and networks (for example a phone on mobile data plus a laptop on Wi-Fi) could vote more
-                than once. Don&apos;t use Inkmark for legally binding or high-stakes elections. Organisers who need
-                stronger guarantees should restrict voting to verified email addresses (see the README for the upgrade
-                path).
+                than once, and organised groups can push numbers up. Treat results as an indication of opinion among the
+                people who chose to vote here, not as a survey or a forecast.
               </p>
             </div>
           </div>
@@ -132,16 +159,16 @@ export default function AboutPage() {
 
       <div className="mt-16 flex flex-wrap gap-3">
         <Link
-          href="/elections"
+          href="/seats"
           className="bg-primary text-primary-foreground inline-flex h-12 items-center rounded-xl px-6 font-bold transition hover:-translate-y-0.5"
         >
-          Browse elections
+          Find your seat
         </Link>
         <Link
           href="/register"
           className="border-border bg-card inline-flex h-12 items-center rounded-xl border px-6 font-bold transition hover:-translate-y-0.5"
         >
-          Run an election
+          Start a poll
         </Link>
       </div>
     </div>

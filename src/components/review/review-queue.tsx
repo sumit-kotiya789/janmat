@@ -2,7 +2,6 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { listQuerySchema } from "@/lib/validators";
-import { CATEGORIES } from "@/lib/constants";
 import { effectiveStatus, STATUS_LABEL, STATUS_TONE } from "@/lib/elections/status";
 import { DataTable, EmptyRow, th, td, tr } from "@/components/admin/page-header";
 import { FilterSelect, Pagination, SearchBox, SortableHead } from "@/components/admin/table-kit";
@@ -33,10 +32,11 @@ export async function ReviewQueue({
             { title: { contains: q.q, mode: "insensitive" } },
             { slug: { contains: q.q, mode: "insensitive" } },
             { creator: { name: { contains: q.q, mode: "insensitive" } } },
+            { constituency: { search: { contains: q.q.toLowerCase() } } },
           ],
         }
       : {}),
-    ...(q.category ? { category: q.category } : {}),
+    ...(q.state ? { constituency: { state: { slug: q.state } } } : {}),
   };
   const where: Prisma.ElectionWhereInput = { AND: [tab.where, filters] };
 
@@ -46,7 +46,7 @@ export async function ReviewQueue({
     ? { [sortable[q.sort as keyof typeof sortable] ?? "submittedAt"]: q.dir }
     : { submittedAt: tab.key === "pending" ? "asc" : "desc" };
 
-  const [rows, total, counts] = await Promise.all([
+  const [rows, total, counts, states] = await Promise.all([
     db.election.findMany({
       where,
       orderBy,
@@ -56,7 +56,7 @@ export async function ReviewQueue({
         id: true,
         title: true,
         slug: true,
-        category: true,
+        constituency: { select: { name: true, number: true, state: { select: { name: true } } } },
         status: true,
         startAt: true,
         endAt: true,
@@ -69,12 +69,13 @@ export async function ReviewQueue({
     }),
     db.election.count({ where }),
     Promise.all(TABS.map((t) => db.election.count({ where: { AND: [t.where, filters] } }))),
+    db.state.findMany({ orderBy: { name: "asc" }, select: { slug: true, name: true } }),
   ]);
 
   const tabHref = (key: string) => {
     const p = new URLSearchParams();
     if (q.q) p.set("q", q.q);
-    if (q.category) p.set("category", q.category);
+    if (q.state) p.set("state", q.state);
     if (key !== "pending") p.set("status", key);
     const s = p.toString();
     return s ? `${basePath}?${s}` : basePath;
@@ -112,8 +113,8 @@ export async function ReviewQueue({
       </nav>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SearchBox placeholder="Search title, link or organiser" />
-        <FilterSelect name="category" label="Category" options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
+        <SearchBox placeholder="Search title, seat, link or organiser" />
+        <FilterSelect name="state" label="State" options={states.map((s) => ({ value: s.slug, label: s.name }))} />
       </div>
 
       <DataTable>
@@ -145,7 +146,7 @@ export async function ReviewQueue({
                     {e.title}
                   </Link>
                   <p className="text-muted-foreground text-xs">
-                    {e.category} · /{e.slug}
+                    {e.constituency.name} (#{e.constituency.number}), {e.constituency.state.name} · /{e.slug}
                     {e._count.revisions > 1 ? ` · revision ${e._count.revisions}` : ""}
                   </p>
                 </td>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { ArrowLeft, ArrowRight, SearchX } from "lucide-react";
 import { listPublicElections } from "@/lib/elections/queries";
-import { CATEGORIES } from "@/lib/constants";
+import { db } from "@/lib/db";
 import { ElectionCard } from "@/components/election/election-card";
 import { ElectionFilters } from "@/components/election/election-filters";
 import { Stagger, StaggerItem } from "@/components/animation/reveal";
@@ -11,13 +11,17 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Elections",
-  description: "Live, upcoming and finished community elections. No account needed to vote.",
+  description: "Live, upcoming and finished opinion polls for Vidhan Sabha seats. No account needed to vote.",
 };
 
 const querySchema = z.object({
   q: z.string().trim().max(100).catch(""),
   status: z.enum(["live", "upcoming", "closed", ""]).catch(""),
-  category: z.enum([...CATEGORIES, ""]).catch(""),
+  state: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .or(z.literal(""))
+    .catch(""),
   page: z.coerce.number().int().min(1).max(1000).catch(1),
 });
 
@@ -27,14 +31,17 @@ export default async function ElectionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const f = querySchema.parse(await searchParams);
-  const data = await listPublicElections({ ...f, pageSize: 12 });
+  const [data, states] = await Promise.all([
+    listPublicElections({ ...f, pageSize: 12 }),
+    db.state.findMany({ orderBy: { name: "asc" }, select: { slug: true, name: true } }),
+  ]);
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const now = new Date().getTime();
   const pageHref = (p: number) => {
     const s = new URLSearchParams();
     if (f.q) s.set("q", f.q);
     if (f.status) s.set("status", f.status);
-    if (f.category) s.set("category", f.category);
+    if (f.state) s.set("state", f.state);
     if (p > 1) s.set("page", String(p));
     return `/elections${s.size ? `?${s}` : ""}`;
   };
@@ -47,11 +54,11 @@ export default async function ElectionsPage({
           <h1 className="font-display text-7xl leading-[0.85] font-extrabold sm:text-8xl">Elections</h1>
         </div>
         <p className="text-muted-foreground max-w-sm">
-          Pick a ballot, read the manifestos and make your mark. No account needed. One vote per person.
+          Every poll belongs to one Vidhan Sabha seat. Read the candidates and make your mark. No account needed.
         </p>
       </div>
 
-      <ElectionFilters />
+      <ElectionFilters states={states} />
 
       <p className="text-muted-foreground mt-6 mb-4 text-sm" aria-live="polite">
         {data.total === 0 ? "No elections found" : `${data.total} election${data.total === 1 ? "" : "s"}`}
@@ -62,7 +69,7 @@ export default async function ElectionsPage({
           <SearchX className="text-muted-foreground size-10" aria-hidden="true" />
           <p className="font-display mt-4 text-4xl font-extrabold">Nothing on the ballot</p>
           <p className="text-muted-foreground mt-2 max-w-sm">
-            Try another search or status, or start an election of your own.
+            Try another search or state, or find your seat and start a poll there.
           </p>
           <Link href="/elections" className="text-primary mt-4 font-semibold hover:underline">
             Clear filters

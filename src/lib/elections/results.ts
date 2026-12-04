@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { ElectionStatus } from "@/lib/rbac";
 import { effectiveStatus } from "@/lib/elections/status";
+import { FREEZE_SELECT, isFrozen } from "@/lib/seats/freeze";
 
 export type ResultRow = {
   id: string;
@@ -18,6 +19,8 @@ export type ResultsPayload = {
   startAt: string;
   totalVotes: number;
   visible: boolean;
+  /** set during an election-law freeze: nothing is shown, not even the vote count, until then */
+  frozenUntil: string | null;
   /** empty when results are hidden until close */
   rows: ResultRow[];
   /** ids of the leading candidate(s); several on a tie, none before any votes */
@@ -50,7 +53,10 @@ export function buildRows(
   return { rows, total, leaders };
 }
 
-/** Public results by slug: null for elections the public can't see. Hidden totals stay hidden server-side. */
+/**
+ * Public results by slug: null for elections the public can't see. Hidden totals stay hidden server-side.
+ * Every public place that shows counts (results page and API, election page, embed) goes through here.
+ */
 export async function getPublicResults(slug: string, now = new Date()): Promise<ResultsPayload | null> {
   const e = await db.election.findUnique({
     where: { slug },
@@ -60,6 +66,7 @@ export async function getPublicResults(slug: string, now = new Date()): Promise<
       startAt: true,
       endAt: true,
       resultsVisibility: true,
+      constituency: { select: { state: { select: FREEZE_SELECT } } },
       candidates: {
         orderBy: { sortOrder: "asc" },
         select: { id: true, name: true, partyName: true, partyColor: true, photoUrl: true },
@@ -68,8 +75,25 @@ export async function getPublicResults(slug: string, now = new Date()): Promise<
   });
   if (!e || !["APPROVED", "LIVE", "CLOSED"].includes(e.status)) return null;
   const status = effectiveStatus(e, now);
+  const base = {
+    status,
+    startAt: e.startAt.toISOString(),
+    endAt: e.endAt.toISOString(),
+    updatedAt: now.toISOString(),
+    frozenUntil: null,
+  };
+  const state = e.constituency.state;
+  if (isFrozen(state, now)) {
+    return {
+      ...base,
+      frozenUntil: state.frozenUntil!.toISOString(),
+      totalVotes: 0,
+      visible: false,
+      rows: [],
+      leaders: [],
+    };
+  }
   const visible = resultsVisible(status, e.resultsVisibility);
-  const base = { status, startAt: e.startAt.toISOString(), endAt: e.endAt.toISOString(), updatedAt: now.toISOString() };
   if (!visible) {
     const totalVotes = await db.vote.count({ where: { electionId: e.id } });
     return { ...base, totalVotes, visible, rows: [], leaders: [] };

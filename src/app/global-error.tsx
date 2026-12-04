@@ -17,10 +17,10 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           padding: 24,
         }}
       >
-        <title>Something went wrong · Inkmark</title>
+        <title>Something went wrong · Janmat</title>
         <main>
           <h1 style={{ fontSize: 40, margin: "0 0 8px" }}>Ink smudge.</h1>
-          <p style={{ opacity: 0.8, margin: "0 0 24px" }}>Something went wrong loading Inkmark.</p>
+          <p style={{ opacity: 0.8, margin: "0 0 24px" }}>Something went wrong loading Janmat.</p>
           <button
             type="button"
             onClick={() => retry()}

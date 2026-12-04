@@ -47,6 +47,9 @@ export function canTransition(from: ElectionStatus, to: ElectionStatus, actor: A
   return TRANSITIONS[from]?.[to]?.includes(actor) ?? false;
 }
 
+export const SEAT_BUSY_MESSAGE =
+  "This seat already has an upcoming or live election, and a seat can only have one at a time. Reject this one as a duplicate, or wait until the other closes.";
+
 export const STATUS_LABEL: Record<ElectionStatus, string> = {
   DRAFT: "Draft",
   PENDING_REVIEW: "In review",

@@ -346,7 +346,7 @@ function ReviewStep({
   const rows: [string, React.ReactNode][] = [
     ["Title", values.title],
     ["Link", `/elections/${values.slug || "(from title)"}`],
-    ["Category", values.category],
+    ["Seat", values.seat ? `${values.seat.name} (#${values.seat.number}), ${values.seat.stateName}` : "Not chosen"],
     ["Voting window", `${formatDateTime(start, values.timezone)} → ${formatDateTime(end, values.timezone)}`],
     ["Results", values.resultsVisibility === "LIVE" ? "Visible live" : "Hidden until voting closes"],
     ["Candidates", `${values.candidates.length}: ${values.candidates.map((c) => c.name || "Unnamed").join(", ")}`],

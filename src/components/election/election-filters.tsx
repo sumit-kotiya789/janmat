@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, Search } from "lucide-react";
-import { CATEGORIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const PHASES = [
@@ -14,8 +13,8 @@ const PHASES = [
   { value: "closed", label: "Closed" },
 ];
 
-/** Search + phase pills + category, all kept in the URL so results are server-rendered and shareable. */
-export function ElectionFilters() {
+/** Search + phase pills + state, all kept in the URL so results are server-rendered and shareable. */
+export function ElectionFilters({ states }: { states: { slug: string; name: string }[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -48,8 +47,8 @@ export function ElectionFilters() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search elections or candidates"
-          aria-label="Search elections or candidates"
+          placeholder="Search seats, elections or candidates"
+          aria-label="Search seats, elections or candidates"
           className="border-border bg-card focus-visible:ring-primary/40 h-13 w-full rounded-2xl border pr-11 pl-12 text-base shadow-sm outline-none focus-visible:ring-4"
         />
         {pending ? (
@@ -88,15 +87,15 @@ export function ElectionFilters() {
         })}
       </div>
       <select
-        aria-label="Category"
-        value={params.get("category") ?? ""}
-        onChange={(e) => update({ category: e.target.value })}
+        aria-label="State"
+        value={params.get("state") ?? ""}
+        onChange={(e) => update({ state: e.target.value })}
         className="border-border bg-card h-13 rounded-2xl border px-4 text-sm font-semibold shadow-sm"
       >
-        <option value="">Every category</option>
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {c}
+        <option value="">All states</option>
+        {states.map((s) => (
+          <option key={s.slug} value={s.slug}>
+            {s.name}
           </option>
         ))}
       </select>

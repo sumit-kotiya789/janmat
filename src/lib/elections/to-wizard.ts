@@ -1,16 +1,16 @@
 import type { Candidate, Election } from "@/generated/prisma/client";
+import { toSeatRef, type SeatRecord } from "@/lib/elections/dto";
 import type { WizardValues } from "@/components/creator/wizard-model";
 import { utcToZonedLocal } from "@/lib/time";
 import type { CandidateLinks } from "@/lib/elections/dto";
-import type { Category } from "@/lib/constants";
 
 /** Server → wizard form values (dates as wall-clock strings in the election's zone). */
-export function toWizardValues(e: Election & { candidates: Candidate[] }): WizardValues {
+export function toWizardValues(e: Election & { candidates: Candidate[]; constituency: SeatRecord }): WizardValues {
   return {
     title: e.title,
     slug: e.slug,
     description: e.description,
-    category: e.category as Category,
+    seat: toSeatRef(e.constituency),
     bannerUrl: e.bannerUrl ?? "",
     rules: e.rules ?? "",
     timezone: e.timezone,

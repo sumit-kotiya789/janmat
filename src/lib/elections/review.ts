@@ -3,6 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { HttpError, notFound } from "@/lib/http-error";
+import { isUniqueViolation } from "@/lib/http";
+import { SEAT_BUSY_MESSAGE } from "@/lib/elections/status";
 import { assertCan, can, type AuthUser } from "@/lib/rbac";
 import { canTransition } from "@/lib/elections/status";
 import { appUrl, sendTemplate } from "@/lib/mail";
@@ -39,34 +41,40 @@ export async function reviewElection(user: AuthUser, id: string, input: ReviewIn
     .map((f) => ({ ...f, candidateName: names.get(f.candidateId) }));
   const comment = input.comment || null;
 
-  await db.$transaction(async (tx) => {
-    // Conditional update: two reviewers deciding at once can't both win.
-    const res = await tx.election.updateMany({
-      where: { id, status: "PENDING_REVIEW" },
-      data: { status: to, reviewedById: user.id, reviewedAt: new Date() },
+  await db
+    .$transaction(async (tx) => {
+      // Conditional update: two reviewers deciding at once can't both win.
+      const res = await tx.election.updateMany({
+        where: { id, status: "PENDING_REVIEW" },
+        data: { status: to, reviewedById: user.id, reviewedAt: new Date() },
+      });
+      if (res.count !== 1) throw new HttpError(409, TAKEN);
+      await tx.reviewAction.create({
+        data: {
+          electionId: id,
+          reviewerId: user.id,
+          action: input.action,
+          comment,
+          candidateFlags: flags.length ? (flags as Prisma.InputJsonValue) : undefined,
+        },
+      });
+      await audit(
+        {
+          actor: user,
+          action: `election.review.${input.action.toLowerCase()}`,
+          entityType: "Election",
+          entityId: id,
+          metadata: { before: { status: election.status }, after: { status: to }, comment, flags },
+          ip,
+        },
+        tx,
+      );
+    })
+    .catch((err) => {
+      // The one-active-election-per-seat index: another election on this seat was approved first.
+      if (isUniqueViolation(err)) throw new HttpError(409, SEAT_BUSY_MESSAGE, { code: "SEAT_BUSY" });
+      throw err;
     });
-    if (res.count !== 1) throw new HttpError(409, TAKEN);
-    await tx.reviewAction.create({
-      data: {
-        electionId: id,
-        reviewerId: user.id,
-        action: input.action,
-        comment,
-        candidateFlags: flags.length ? (flags as Prisma.InputJsonValue) : undefined,
-      },
-    });
-    await audit(
-      {
-        actor: user,
-        action: `election.review.${input.action.toLowerCase()}`,
-        entityType: "Election",
-        entityId: id,
-        metadata: { before: { status: election.status }, after: { status: to }, comment, flags },
-        ip,
-      },
-      tx,
-    );
-  });
 
   const { email, name } = election.creator;
   const title = election.title;

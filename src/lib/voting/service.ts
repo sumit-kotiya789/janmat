@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { HttpError, notFound } from "@/lib/http-error";
 import { isUniqueViolation } from "@/lib/http";
 import { effectiveStatus } from "@/lib/elections/status";
+import { FREEZE_SELECT, FROZEN_MESSAGE, isFrozen } from "@/lib/seats/freeze";
 import { getSettings } from "@/lib/settings";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import type { voteSchema } from "@/lib/validators";
@@ -54,6 +55,7 @@ export async function castVote(
       startAt: true,
       endAt: true,
       maxVotesPerIp: true,
+      constituency: { select: { state: { select: FREEZE_SELECT } } },
       candidates: { where: { id: input.candidateId }, select: { id: true } },
     },
   });
@@ -62,6 +64,7 @@ export async function castVote(
   if (status === "APPROVED") throw new HttpError(409, "Voting hasn't opened yet.", { code: "NOT_OPEN" });
   if (status === "CLOSED") throw new HttpError(409, "Voting has closed for this election.", { code: "CLOSED" });
   if (status !== "LIVE") throw notFound("That election");
+  if (isFrozen(election.constituency.state, now)) throw new HttpError(409, FROZEN_MESSAGE, { code: "FROZEN" });
   if (!election.candidates.length) throw new HttpError(400, "That candidate isn't on this ballot.");
 
   const id = await strategy.identify({

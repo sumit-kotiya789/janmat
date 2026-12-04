@@ -70,7 +70,7 @@ export function ElectionCard({ election: e, now }: { election: PublicElectionCar
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
           <StatusBadge status={e.status} className="absolute top-4 left-4 bg-black/35 text-white ring-white/25" />
           <span className="absolute top-4 right-4 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md">
-            {e.category}
+            {e.seat.name}, {e.seat.stateName}
           </span>
           <div className="absolute bottom-3 left-4 flex -space-x-2.5" style={{ transform: "translateZ(30px)" }}>
             {e.candidates.map((c) => (
@@ -109,10 +109,12 @@ export function ElectionCard({ election: e, now }: { election: PublicElectionCar
                 <Users className="size-3.5" aria-hidden="true" /> {e._count.candidates}
                 <span className="sr-only">candidates</span>
               </span>
-              <span className="inline-flex items-center gap-1">
-                <Vote className="size-3.5" aria-hidden="true" /> {formatNumber(e._count.votes)}
-                <span className="sr-only">votes</span>
-              </span>
+              {e._count.votes !== null ? (
+                <span className="inline-flex items-center gap-1">
+                  <Vote className="size-3.5" aria-hidden="true" /> {formatNumber(e._count.votes)}
+                  <span className="sr-only">votes</span>
+                </span>
+              ) : null}
               <ArrowUpRight className="text-foreground size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </span>
           </div>

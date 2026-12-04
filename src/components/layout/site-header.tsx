@@ -12,7 +12,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/elections", label: "Elections" },
+  { href: "/seats", label: "Find your seat" },
+  { href: "/elections", label: "Polls" },
   { href: "/about", label: "How it works" },
 ];
 
@@ -23,7 +24,7 @@ export function SiteHeader({ user }: { user: { name: string } | null }) {
   const [open, setOpen] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 12));
 
-  const cta = user ? { href: "/dashboard", label: "My campaigns" } : { href: "/register", label: "Run an election" };
+  const cta = user ? { href: "/dashboard", label: "My polls" } : { href: "/register", label: "Start a poll" };
 
   return (
     <motion.header

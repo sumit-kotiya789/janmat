@@ -4,6 +4,7 @@ import { buildRows, tally } from "@/lib/elections/results";
 import { appUrl, sendTemplate } from "@/lib/mail";
 import { escapeHtml } from "@/lib/mail/render";
 import { formatDateTime, formatNumber } from "@/lib/utils";
+import { FREEZE_SELECT, isFrozen } from "@/lib/seats/freeze";
 
 /**
  * Moves elections along by the clock: APPROVED → LIVE at startAt, APPROVED/LIVE → CLOSED at endAt.
@@ -84,6 +85,8 @@ export async function sendClosedEmail(electionId: string) {
       id: true,
       title: true,
       slug: true,
+      timezone: true,
+      constituency: { select: { state: { select: FREEZE_SELECT } } },
       creator: { select: { name: true, email: true } },
       candidates: {
         orderBy: { sortOrder: "asc" },
@@ -93,6 +96,18 @@ export async function sendClosedEmail(electionId: string) {
   });
   const { rows, total, leaders } = buildRows(e.candidates, await tally(e.id));
   const ranked = [...rows].sort((a, b) => b.votes - a.votes);
+  const state = e.constituency.state;
+  if (isFrozen(state)) {
+    // Election-law freeze: results can't be sent out, not even to the organiser.
+    await sendTemplate("election_closed", e.creator.email, {
+      name: e.creator.name,
+      title: e.title,
+      totalVotes: "—",
+      summaryHtml: `<p style="margin:0 0 20px 0;">Results are held back until ${escapeHtml(formatDateTime(state.frozenUntil!, e.timezone))} because of the election silence period. They will appear on the results page after that.</p>`,
+      resultsUrl: appUrl(`/elections/${e.slug}/results`),
+    });
+    return;
+  }
   const summaryHtml = [
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;border-collapse:collapse;">`,
     ...ranked.map(

@@ -24,7 +24,7 @@ export function emailLayout(bodyHtml: string, opts: { preheader?: string; appUrl
       </td></tr>
       <tr><td style="padding:18px 8px;font-size:12px;line-height:1.5;color:#6b6790;">
         You're receiving this because of activity on your ${siteName} account.<br>
-        ${siteName} runs community elections for clubs, colleges and organisations.
+        ${siteName} runs unofficial public opinion polls for Vidhan Sabha seats. It is not connected with the Election Commission of India.
       </td></tr>
     </table>
   </td></tr>

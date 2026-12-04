@@ -1,12 +1,15 @@
-// End-to-end smoke test: register → verify email → create → submit → staff approves → public vote →
-// duplicate blocked. Needs the seeded staff account (npm run seed) and the dev mail outbox (no SMTP_HOST).
+// End-to-end smoke test: register → verify email → find a seat with no poll → start one → submit →
+// staff approves → vote on the seat page → duplicate blocked. Needs the seeded seats and staff account
+// (npm run seed) and the dev mail outbox (no SMTP_HOST).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 import sharp from "sharp";
 
 const OUTBOX = path.resolve(process.env.DEV_MAIL_DIR ?? ".dev-mail");
-const STAFF = { email: "staff@inkmark.local", password: "Staff-Demo-2026" };
+const STAFF = { email: "staff@janmat.local", password: "Staff-Demo-2026" };
+/** A seat the demo data leaves free. The test deletes its poll afterwards, so the seat is free again. */
+const SEAT = { query: "worli", name: "Worli", path: "/mh/worli" };
 
 /** Waits for the verification email in the dev outbox and returns its 6-digit code. */
 async function readOtp(email: string) {
@@ -41,19 +44,25 @@ async function api(
   return body;
 }
 
-// Remove the test's election afterwards (pass or fail) so it doesn't linger on the public site.
-let createdId: string | undefined;
-test.afterEach(async ({ browser }) => {
-  if (!createdId) return;
+/** A signed-in admin API context. */
+async function adminContext(browser: Browser) {
   const admin = await browser.newContext();
   await admin.request.get("/admin/login"); // issues the CSRF cookie
   await api(admin, "/api/backoffice/login", {
     data: {
-      email: process.env.ADMIN_EMAIL ?? "admin@inkmark.local",
+      email: process.env.ADMIN_EMAIL ?? "admin@janmat.local",
       password: process.env.ADMIN_PASSWORD ?? "ChangeMe-Admin-2026",
       panel: "admin",
     },
   });
+  return admin;
+}
+
+// Remove the test's election afterwards (pass or fail) so it doesn't linger on the public site.
+let createdId: string | undefined;
+test.afterEach(async ({ browser }) => {
+  if (!createdId) return;
+  const admin = await adminContext(browser);
   await api(admin, `/api/elections/${createdId}`, { method: "DELETE" });
   await admin.close();
 });
@@ -61,7 +70,7 @@ test.afterEach(async ({ browser }) => {
 test("organiser to voter, with a duplicate vote blocked", async ({ browser }) => {
   const stamp = Date.now();
   const email = `e2e-${stamp}@example.com`;
-  const title = `E2E Book Club Chair ${stamp}`;
+  const title = `E2E Worli Janmat ${stamp}`;
 
   // ── 1. Register ──────────────────────────────────────────────────────────
   const organiser = await browser.newContext();
@@ -80,7 +89,20 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page.getByRole("link", { name: "Go to my campaigns" })).toBeVisible();
 
-  // ── 3. Create (same APIs the wizard uses: image upload, then the election) ─
+  // ── 3. Find the seat: no poll yet, so the seat page offers to start one ──
+  await page.goto(`/seats?q=${SEAT.query}`);
+  await page
+    .getByRole("link", { name: new RegExp(SEAT.name) })
+    .first()
+    .click();
+  await page.waitForURL(new RegExp(`${SEAT.path}$`));
+  await expect(page.getByText("No poll is running for this seat right now.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Start a poll for this seat" }).click();
+  await page.waitForURL(/\/dashboard\/elections\/new\?seat=/);
+  const seatId = new URL(page.url()).searchParams.get("seat")!;
+  await expect(page.locator("#seat")).toHaveValue(seatId); // the wizard starts with the seat chosen
+
+  // ── 4. Create (same APIs the wizard uses: image upload, then the election) ─
   const photo = async (color: string) => {
     const buffer = await sharp({ create: { width: 600, height: 600, channels: 3, background: color } })
       .png()
@@ -94,9 +116,9 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   const created = await api(organiser, "/api/elections", {
     data: {
       title,
-      description: "Members choose who chairs the book club next year.",
-      category: "Club",
-      timezone: "UTC",
+      description: "Who would Worli back at the next Vidhan Sabha election? (End-to-end test.)",
+      constituencyId: seatId,
+      timezone: "Asia/Kolkata",
       startAt: new Date(now - 60_000).toISOString(),
       endAt: new Date(now + 86_400_000).toISOString(),
       resultsVisibility: "LIVE",
@@ -109,7 +131,7 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   const { id, slug } = created as { id: string; slug: string };
   createdId = id;
 
-  // ── 4. Submit for review (wizard UI: details → candidates → review → submit) ─
+  // ── 5. Submit for review (wizard UI: details → candidates → review → submit) ─
   await page.goto(`/dashboard/elections/${id}/edit`);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -117,7 +139,7 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   await page.waitForURL(new RegExp(`/dashboard/elections/${id}$`));
   await expect(page.getByText("In review").first()).toBeVisible();
 
-  // ── 5. Staff approves (UI) ───────────────────────────────────────────────
+  // ── 6. Staff approves (UI) ───────────────────────────────────────────────
   const staff = await browser.newContext();
   const sp = await staff.newPage();
   await sp.goto("/staff/login");
@@ -132,10 +154,10 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   await sp.getByRole("alertdialog").getByRole("button", { name: "Approve" }).click();
   await expect(sp.getByText("Approved. The organiser has been emailed.")).toBeVisible();
 
-  // ── 6. A voter votes (UI) ────────────────────────────────────────────────
+  // ── 7. A voter votes on the shareable seat page (UI) ────────────────────
   const voterCtx = await browser.newContext();
   const vp = await voterCtx.newPage();
-  await vp.goto(`/elections/${slug}`);
+  await vp.goto(SEAT.path);
   await expect(vp.getByRole("heading", { name: title })).toBeVisible();
   await vp.waitForTimeout(3_500); // the ballot rejects votes cast faster than a person could read
   await vp.getByRole("button", { name: "Nora Quill", exact: true }).click();
@@ -143,14 +165,17 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   await vp.getByRole("button", { name: "Cast my vote" }).click();
   await expect(vp.getByText(/You voted in/)).toBeVisible();
 
-  // ── 7. Duplicates are blocked ────────────────────────────────────────────
+  // ── 8. Duplicates are blocked ────────────────────────────────────────────
   await vp.reload();
   await expect(vp.getByText("Your vote is in.")).toBeVisible();
 
-  // A fresh browser profile (new cookie) on the same device and network is still refused.
+  // The default allows 5 votes per network (mobile carriers share one IP across many phones). With the
+  // admin's limit at 1, a fresh browser profile (new cookie) on the same network is refused.
+  const admin = await adminContext(browser);
+  await api(admin, `/api/admin/elections/${id}`, { data: { action: "set-max-votes-per-ip", maxVotesPerIp: 1 } });
   const second = await browser.newContext();
   const p2 = await second.newPage();
-  await p2.goto(`/elections/${slug}`);
+  await p2.goto(SEAT.path);
   await p2.waitForTimeout(3_500);
   await p2.getByRole("button", { name: "Felix Page", exact: true }).click();
   await p2.getByRole("button", { name: "Review vote" }).click();
@@ -161,5 +186,5 @@ test("organiser to voter, with a duplicate vote blocked", async ({ browser }) =>
   const results = await (await voterCtx.request.get(`/api/results/${slug}`)).json();
   expect(results.totalVotes).toBe(1);
 
-  await Promise.all([organiser, staff, voterCtx, second].map((c) => c.close()));
+  await Promise.all([organiser, staff, voterCtx, second, admin].map((c) => c.close()));
 });

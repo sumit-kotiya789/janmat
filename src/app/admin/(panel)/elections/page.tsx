@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { requirePageRole } from "@/lib/auth/guard";
 import { listQuerySchema } from "@/lib/validators";
-import { CATEGORIES } from "@/lib/constants";
 import { effectiveStatus, STATUS_LABEL, STATUS_TONE } from "@/lib/elections/status";
 import type { ElectionStatus } from "@/lib/rbac";
 import { PageHeader, DataTable, EmptyRow, th, td, tr } from "@/components/admin/page-header";
@@ -44,7 +43,7 @@ export default async function AdminElectionsPage({
   const where: Prisma.ElectionWhereInput = {
     AND: [
       statusWhere(validStatus, now),
-      q.category ? { category: q.category } : {},
+      q.state ? { constituency: { state: { slug: q.state } } } : {},
       q.q
         ? {
             OR: [
@@ -52,6 +51,7 @@ export default async function AdminElectionsPage({
               { slug: { contains: q.q, mode: "insensitive" } },
               { creator: { name: { contains: q.q, mode: "insensitive" } } },
               { creator: { email: { contains: q.q, mode: "insensitive" } } },
+              { constituency: { search: { contains: q.q.toLowerCase() } } },
             ],
           }
         : {},
@@ -62,7 +62,7 @@ export default async function AdminElectionsPage({
   const orderBy: Prisma.ElectionOrderByWithRelationInput =
     q.sort === "votes" ? { votes: { _count: q.dir } } : { [sortKey ?? "createdAt"]: q.dir };
 
-  const [rows, total] = await Promise.all([
+  const [rows, total, states] = await Promise.all([
     db.election.findMany({
       where,
       orderBy,
@@ -72,7 +72,7 @@ export default async function AdminElectionsPage({
         id: true,
         title: true,
         slug: true,
-        category: true,
+        constituency: { select: { name: true, number: true, state: { select: { name: true } } } },
         status: true,
         startAt: true,
         endAt: true,
@@ -84,6 +84,7 @@ export default async function AdminElectionsPage({
       },
     }),
     db.election.count({ where }),
+    db.state.findMany({ orderBy: { name: "asc" }, select: { slug: true, name: true } }),
   ]);
 
   return (
@@ -96,7 +97,7 @@ export default async function AdminElectionsPage({
           label="Status"
           options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
         />
-        <FilterSelect name="category" label="Category" options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
+        <FilterSelect name="state" label="State" options={states.map((s) => ({ value: s.slug, label: s.name }))} />
       </div>
       <DataTable>
         <thead>
@@ -121,7 +122,7 @@ export default async function AdminElectionsPage({
                     {e.title}
                   </Link>
                   <p className="text-muted-foreground text-xs">
-                    {e.category} · {e._count.candidates} candidates
+                    {e.constituency.name}, {e.constituency.state.name} · {e._count.candidates} candidates
                     {e.maxVotesPerIp > 1 ? ` · ${e.maxVotesPerIp}/network` : ""}
                   </p>
                 </td>

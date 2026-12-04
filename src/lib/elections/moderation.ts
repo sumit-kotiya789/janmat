@@ -2,8 +2,9 @@ import type { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { HttpError, notFound } from "@/lib/http-error";
+import { isUniqueViolation } from "@/lib/http";
 import { assertCan, can, type AuthUser } from "@/lib/rbac";
-import { canTransition, effectiveStatus, STATUS_LABEL } from "@/lib/elections/status";
+import { canTransition, effectiveStatus, SEAT_BUSY_MESSAGE, STATUS_LABEL } from "@/lib/elections/status";
 import { appUrl, sendTemplate } from "@/lib/mail";
 import { sendClosedEmail } from "@/lib/scheduler";
 import type { adminElectionActionSchema } from "@/lib/validators";
@@ -25,7 +26,11 @@ export async function moderateElection(admin: AuthUser, id: string, input: Moder
 
   // Conditional on the status we read, so a scheduler run in between can't be overwritten.
   const move = async (data: Parameters<typeof db.election.updateMany>[0]["data"]) => {
-    const res = await db.election.updateMany({ where: { id, status: e.status }, data });
+    const res = await db.election.updateMany({ where: { id, status: e.status }, data }).catch((err) => {
+      // lifting a suspension when another election on the seat was approved meanwhile
+      if (isUniqueViolation(err)) throw new HttpError(409, SEAT_BUSY_MESSAGE, { code: "SEAT_BUSY" });
+      throw err;
+    });
     if (res.count !== 1) throw new HttpError(409, "The election changed while you were looking. Reload and retry.");
   };
 

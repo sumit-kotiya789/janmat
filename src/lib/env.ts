@@ -18,7 +18,7 @@ const schema = z.object({
   SMTP_SECURE: bool,
   SMTP_USER: z.string().optional().default(""),
   SMTP_PASS: z.string().optional().default(""),
-  MAIL_FROM: z.string().default("Inkmark <no-reply@inkmark.local>"),
+  MAIL_FROM: z.string().default("Janmat <no-reply@janmat.local>"),
   DEV_MAIL_DIR: z.string().default(".dev-mail"),
   UPLOAD_DIR: z.string().default("./uploads"),
   ENABLE_SCHEDULER: z

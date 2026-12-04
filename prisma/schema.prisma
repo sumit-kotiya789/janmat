@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -102,7 +103,8 @@ model Election {
   slug              String            @unique
   title             String
   description       String
-  category          String
+  constituencyId    String
+  constituency      Constituency      @relation(fields: [constituencyId], references: [id])
   bannerUrl         String?
   rules             String?
   /// IANA zone the creator scheduled in; times are stored in UTC
@@ -126,10 +128,50 @@ model Election {
   reviewActions ReviewAction[]
   votes         Vote[]
 
+  /// One upcoming-or-live election per seat. Any number may wait in review; approving a second one fails here.
+  /// (The condition is written the way Postgres stores it, so migrate diff sees no drift.)
+  @@unique([constituencyId], map: "Election_one_active_per_seat", where: raw("status = ANY (ARRAY['APPROVED'::\"ElectionStatus\", 'LIVE'::\"ElectionStatus\"])"))
   @@index([status])
   @@index([startAt, endAt])
   @@index([creatorId])
-  @@index([category])
+  @@index([constituencyId, status])
+}
+
+/// A state or UT with a legislature. Imported from ECI by `npm run seats:import`.
+model State {
+  id             String         @id @default(cuid())
+  /// ECI state code, e.g. S24
+  code           String         @unique
+  /// URL segment, e.g. "up"
+  slug           String         @unique
+  name           String
+  nameHi         String
+  /// Election-law freeze (Sections 126 / 126A, RP Act 1951): from `frozenFrom` until `frozenUntil`
+  /// nobody can vote in this state's elections and no results or vote counts are shown.
+  frozenFrom     DateTime?
+  frozenUntil    DateTime?
+  constituencies Constituency[]
+}
+
+/// A Vidhan Sabha (assembly) seat. Fixed list: only the import script adds or renames seats.
+model Constituency {
+  id            String     @id @default(cuid())
+  stateId       String
+  state         State      @relation(fields: [stateId], references: [id])
+  /// ECI assembly constituency number
+  number        Int
+  slug          String
+  name          String
+  /// In the state's language (Hindi in Hindi-speaking states); null where ECI only has English
+  nameLocal     String?
+  district      String
+  districtLocal String?
+  /// Lower-cased names, district and state in every script, for search
+  search        String
+  elections     Election[]
+
+  @@unique([stateId, number])
+  @@unique([stateId, slug])
 }
 
 model Candidate {
@@ -156,12 +198,12 @@ model Candidate {
 }
 
 model ElectionRevision {
-  id          String   @id @default(cuid())
-  electionId  String
-  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
-  version     Int
-  snapshot    Json
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  electionId String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  version    Int
+  snapshot   Json
+  createdAt  DateTime @default(now())
 
   @@unique([electionId, version])
 }
@@ -222,10 +264,10 @@ model AuditLog {
 }
 
 model EmailTemplate {
-  key         String   @id
-  subject     String
-  bodyHtml    String
-  updatedAt   DateTime @updatedAt
+  key       String   @id
+  subject   String
+  bodyHtml  String
+  updatedAt DateTime @updatedAt
 }
 
 model SiteSetting {

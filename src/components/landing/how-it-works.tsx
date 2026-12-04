@@ -7,23 +7,23 @@ import { onLenis } from "@/components/animation/smooth-scroll";
 const STEPS = [
   {
     icon: PenLine,
-    title: "Build the ballot",
-    body: "Add a title, dates and candidates with photos, parties and manifestos. Drag to reorder and preview as you go.",
+    title: "Pick a seat, build the ballot",
+    body: "Choose the state and Vidhan Sabha seat, then add the candidates with photos, parties and their promises.",
   },
   {
     icon: ClipboardCheck,
     title: "Quick review",
-    body: "A reviewer checks it's fair and appropriate. You'll get an email when it's approved, or notes on what to fix.",
+    body: "A reviewer checks it's fair and complete, with every main candidate on the ballot. Each seat gets one poll at a time.",
   },
   {
     icon: Vote,
-    title: "Share the link",
-    body: "Voters open it on any device. No account needed, one vote per person, checked three ways.",
+    title: "Share the seat link",
+    body: "Voters open the seat page on any phone. No account needed, one vote per person, checked three ways.",
   },
   {
     icon: BarChart3,
     title: "Watch it count",
-    body: "Results animate live, or stay sealed until the end. You choose. Everyone sees the winner the moment it closes.",
+    body: "Results count up live or stay sealed until the end. Around polling day they pause, as election law requires.",
   },
 ];
 
@@ -92,11 +92,10 @@ export function HowItWorks() {
       <div className="lg:sticky lg:top-28 lg:self-start">
         <p className="font-stencil text-primary text-lg tracking-[0.2em] uppercase">How it works</p>
         <h2 id="hiw-h" className="font-display mt-2 text-6xl leading-[0.88] font-extrabold sm:text-7xl">
-          From idea to winner in four steps.
+          From seat to result in four steps.
         </h2>
         <p className="text-muted-foreground mt-5 max-w-md text-lg">
-          Built for student unions, clubs, societies and awards: anywhere people want a fair, fun vote without the
-          paperwork.
+          Anyone can start a poll for any Vidhan Sabha seat. It goes live only after our team approves it.
         </p>
       </div>
       <ol data-hiw-list className="relative space-y-14 pl-14">

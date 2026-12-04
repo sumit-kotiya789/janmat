@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, GitCompareArrows } from "lucide-react";
+import { ArrowLeft, GitCompareArrows, MapPin } from "lucide-react";
+import { db } from "@/lib/db";
 import { getPrivateElection } from "@/lib/elections/queries";
 import { diffSnapshots } from "@/lib/elections/diff";
 import type { ElectionSnapshot } from "@/lib/elections/dto";
-import { STATUS_LABEL, STATUS_TONE } from "@/lib/elections/status";
+import { effectiveStatus, STATUS_LABEL, STATUS_TONE } from "@/lib/elections/status";
+import { seatLabel, seatPath } from "@/lib/elections/dto";
 import { HttpError } from "@/lib/http-error";
 import type { AuthUser } from "@/lib/rbac";
 import { StatusPill } from "@/components/admin/status-pill";
@@ -27,6 +29,20 @@ export async function ReviewDetail({ user, id, basePath }: { user: AuthUser; id:
       ? diffSnapshots(previous.snapshot as ElectionSnapshot, latest.snapshot as ElectionSnapshot)
       : null;
   const priorFeedback = e.status === "PENDING_REVIEW" ? e.reviewActions[0] : undefined;
+  // Other campaigns for the same seat: only one can be upcoming or live, the rest are duplicates.
+  const sameSeat = (
+    await db.election.findMany({
+      where: {
+        constituencyId: e.constituencyId,
+        id: { not: e.id },
+        status: { in: ["PENDING_REVIEW", "APPROVED", "LIVE"] },
+      },
+      orderBy: { submittedAt: "asc" },
+      select: { id: true, title: true, status: true, startAt: true, endAt: true, timezone: true, submittedAt: true },
+    })
+  )
+    .map((o) => ({ ...o, effective: effectiveStatus(o) }))
+    .filter((o) => o.effective !== "CLOSED");
 
   return (
     <div className="space-y-6">
@@ -45,7 +61,16 @@ export async function ReviewDetail({ user, id, basePath }: { user: AuthUser; id:
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{e.title}</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            By {e.creator.name} · {e.category} · submitted {e.submittedAt ? formatDateTime(e.submittedAt) : "—"}
+            By {e.creator.name} · submitted {e.submittedAt ? formatDateTime(e.submittedAt) : "—"}
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+            <MapPin className="text-primary size-4" aria-hidden="true" />
+            <Link href={seatPath(e.view.seat)} className="hover:underline" target="_blank">
+              {seatLabel(e.view.seat)}
+            </Link>
+            <span className="text-muted-foreground font-normal">
+              · seat #{e.view.seat.number} · {e.view.seat.district} district
+            </span>
           </p>
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -59,6 +84,29 @@ export async function ReviewDetail({ user, id, basePath }: { user: AuthUser; id:
           <dd className="font-mono text-xs leading-5">/elections/{e.slug}</dd>
         </dl>
       </div>
+
+      {sameSeat.length ? (
+        <div className="border-upcoming/50 bg-upcoming/10 rounded-xl border p-4 text-sm">
+          <p className="font-semibold">Other campaigns for this seat</p>
+          <p className="text-muted-foreground mt-0.5">
+            A seat can have only one upcoming or live election. Approve the best one and reject the others as
+            duplicates.
+          </p>
+          <ul className="mt-2 space-y-1">
+            {sameSeat.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-2">
+                <StatusPill tone={STATUS_TONE[o.effective]} label={STATUS_LABEL[o.effective]} />
+                <Link href={`${basePath}/${o.id}`} className="font-medium hover:underline">
+                  {o.title}
+                </Link>
+                <span className="text-muted-foreground">
+                  {formatDateTime(o.startAt, o.timezone)} → {formatDateTime(o.endAt, o.timezone)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {changes ? (
         <div className="border-primary/30 bg-primary/5 rounded-xl border p-4 text-sm">

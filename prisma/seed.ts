@@ -1,6 +1,6 @@
-// npm run seed — demo data: 1 admin, 1 staff reviewer, 1 organiser and 3 elections
-// (live with votes, waiting for review, closed with results). Safe to re-run: users are
-// upserted and the demo elections are recreated. Images are generated locally with sharp.
+// npm run seed — all Vidhan Sabha seats, plus demo data: 1 admin, 1 staff reviewer, 1 organiser and
+// 3 seat polls (live with votes, waiting for review, closed with results). Safe to re-run: seats and
+// users are upserted and the demo polls are recreated. Images are generated locally with sharp.
 import "../scripts/load-env";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -8,6 +8,7 @@ import { db } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { saltedHash } from "../src/lib/crypto";
 import { snapshotOf } from "../src/lib/elections/dto";
+import { importSeats } from "../src/lib/seats/import";
 import { processImage, type ImageKind } from "../src/lib/storage/images";
 import { storage } from "../src/lib/storage";
 import type { Prisma } from "../src/generated/prisma/client";
@@ -20,11 +21,11 @@ if (process.env.NODE_ENV === "production" && process.env.SEED_ALLOW_PRODUCTION !
 const DEMO = {
   admin: {
     name: process.env.ADMIN_NAME || "Site Admin",
-    email: process.env.ADMIN_EMAIL || "admin@inkmark.local",
+    email: process.env.ADMIN_EMAIL || "admin@janmat.local",
     password: process.env.ADMIN_PASSWORD || "ChangeMe-Admin-2026",
   },
-  staff: { name: "Priya Raman", email: "staff@inkmark.local", password: "Staff-Demo-2026" },
-  creator: { name: "Sam Okafor", email: "organiser@inkmark.local", password: "Organiser-Demo-2026" },
+  staff: { name: "Priya Raman", email: "staff@janmat.local", password: "Staff-Demo-2026" },
+  creator: { name: "Vikram Joshi", email: "organiser@janmat.local", password: "Organiser-Demo-2026" },
 };
 
 const DAY = 86_400_000;
@@ -107,8 +108,8 @@ type CandidateSeed = {
 type ElectionSeed = {
   slug: string;
   title: string;
-  category: string;
-  timezone: string;
+  /** [state slug, seat slug] from prisma/data/seats.json */
+  seat: [string, string];
   description: string;
   rules: string;
   startAt: Date;
@@ -119,16 +120,20 @@ type ElectionSeed = {
   candidates: CandidateSeed[];
 };
 
+// Fictional candidates and parties: every name here is made up for the demo.
+const DEMO_NOTE = "\n\nThis is a demo poll: the candidates and parties are fictional.";
+const RULES =
+  "One vote per person. Unofficial opinion poll, not an election and not connected with the Election Commission of India.";
+
 const ELECTIONS: ElectionSeed[] = [
   {
-    slug: "riverside-students-union-president-2026",
-    title: "Riverside College Students' Union President 2026",
-    category: "Student union",
-    timezone: "Europe/London",
+    slug: "lucknow-central-janmat-2027",
+    title: "Lucknow Central Janmat 2027",
+    seat: ["up", "lucknow-central"],
     description:
-      "Pick the student who will lead the Riverside Students' Union for the 2026–27 academic year. The president chairs the student council, sits on the college board and manages the union's £120k activities budget.\n\nRead each manifesto, then cast one vote for the candidate you want.",
-    rules:
-      "Open to everyone with the link; one vote per person.\nResults update live while voting is open.\nCampaigning must follow the union's fair-campaigning code.",
+      "Who would you back in Lucknow Central at the next Vidhan Sabha election? Read what each candidate promises on traffic, water and jobs, then cast one vote." +
+      DEMO_NOTE,
+    rules: RULES + "\nResults update live while voting is open.",
     startAt: new Date(now - 2 * DAY),
     endAt: new Date(now + 5 * DAY),
     resultsVisibility: "LIVE",
@@ -136,55 +141,54 @@ const ELECTIONS: ElectionSeed[] = [
     votes: 186,
     candidates: [
       {
-        name: "Amara Okafor",
-        party: "Open Campus",
+        name: "Rekha Srivastava",
+        party: "Nagrik Vikas Dal (demo)",
         color: "#6b3bff",
-        tagline: "Cheaper food, longer library hours.",
-        bio: "Third-year Economics student and two-term course rep. Ran the 2025 cost-of-living survey that got the canteen's meal deal cut to £3.50.",
+        tagline: "Clean water in every ward, in two years.",
+        bio: "Fictional demo candidate. Two-term ward councillor who led the old-city drainage repairs.",
         manifesto:
-          "## My three priorities\n\n1. **24-hour library** during exam season, with free late-night buses.\n2. **£3 meal deal** across every campus café.\n3. **Rent watch**: a public tracker of local student rents.\n\nI'll publish a progress report every term.",
+          "## Three promises\n\n1. **Piped water** to every ward of the constituency.\n2. **Night buses** from Charbagh to the old city.\n3. A public **progress report** every six months.",
         weight: 0.36,
-        links: { website: "https://example.com/amara" },
+        links: { website: "https://example.com/rekha" },
       },
       {
-        name: "Daniel Reyes",
-        party: "Green Quad",
+        name: "Arvind Mishra",
+        party: "Jan Pragati Sangh (demo)",
         color: "#1f9d55",
-        tagline: "A greener campus that saves us money.",
-        bio: "Second-year Environmental Science student and founder of the bike-repair co-op.",
+        tagline: "Jobs for young people, right here.",
+        bio: "Fictional demo candidate. Runs a skills-training centre for 1,200 students a year.",
         manifesto:
-          "## Plan\n\n- Solar panels on the sports hall roof, savings reinvested in societies.\n- Free bike repairs every Wednesday.\n- Reusable cup scheme in every café.",
-        weight: 0.27,
+          "## Plan\n\n- A skills park on government land, with apprenticeships.\n- Free coaching for competitive exams.\n- Street vendors' zones with fixed rules.",
+        weight: 0.29,
       },
       {
-        name: "Mei Lin Chen",
-        party: "Students First",
+        name: "Farhan Qureshi",
+        party: "Lok Seva Party (demo)",
         color: "#e4572e",
-        tagline: "Mental health support without the wait.",
-        bio: "Psychology student, peer mentor and volunteer on the nightline listening service.",
+        tagline: "Fix the traffic, save the old bazaars.",
+        bio: "Fictional demo candidate. Trader and president of a market welfare association.",
         manifesto:
-          "## What I'll fight for\n\n- Counselling wait times under **7 days**.\n- Wellbeing drop-ins on every campus.\n- Extension requests that don't need a doctor's note.",
-        weight: 0.25,
+          "## What I'll do\n\n- One-way loops and parking around Aminabad.\n- Heritage repair fund for the old bazaars.\n- Faster trade licences, online.",
+        weight: 0.23,
       },
       {
-        name: "Tomás Novak",
+        name: "Sunita Yadav",
         color: "#0ea5e9",
-        tagline: "Independent. Every society funded fairly.",
-        bio: "Final-year Computer Science student and treasurer of the Film Society.",
-        manifesto:
-          "## Fair funding\n\nA transparent formula for society budgets, published online, with an appeals panel run by students.",
+        tagline: "Independent. Safe streets for women.",
+        bio: "Fictional demo candidate. Lawyer and volunteer at a women's legal-aid clinic.",
+        manifesto: "## Safety first\n\nStreetlights on every lane, women's help desks in every police station.",
         weight: 0.12,
       },
     ],
   },
   {
-    slug: "maple-court-residents-chair",
-    title: "Maple Court Residents' Association Chair",
-    category: "Community",
-    timezone: "America/Toronto",
+    slug: "patna-sahib-janmat-2027",
+    title: "Patna Sahib Janmat 2027",
+    seat: ["br", "patna-sahib"],
     description:
-      "Maple Court residents choose a chair for the next two years. The chair runs the monthly meetings, speaks with the building manager and looks after the shared garden fund.",
-    rules: "One vote per household, please.\nResults are revealed when voting closes.",
+      "Patna Sahib's opinion poll for the next Vidhan Sabha election. Flooding, roads and hospitals are the big issues here." +
+      DEMO_NOTE,
+    rules: RULES + "\nResults are revealed when voting closes.",
     startAt: new Date(now + 4 * DAY),
     endAt: new Date(now + 11 * DAY),
     resultsVisibility: "AFTER_CLOSE",
@@ -192,40 +196,39 @@ const ELECTIONS: ElectionSeed[] = [
     votes: 0,
     candidates: [
       {
-        name: "Grace Mensah",
-        color: "#b45309",
-        tagline: "Fix the lifts, then fix the garden.",
-        bio: "Unit 4B for nine years. Organised the 2024 lift-repair petition.",
-        manifesto:
-          "- Quarterly meetings with the building manager, minutes shared with everyone.\n- A shared tool library in the basement.",
+        name: "Manoj Kumar Sinha",
+        party: "Nagrik Vikas Dal (demo)",
+        color: "#6b3bff",
+        tagline: "No more flooded lanes every monsoon.",
+        bio: "Fictional demo candidate. Civil engineer who mapped the area's storm drains.",
+        manifesto: "- Desilt every drain before June.\n- Pumping stations at the three worst junctions.",
         weight: 0.4,
       },
       {
-        name: "Harjit Singh",
-        color: "#7c3aed",
-        tagline: "Safer, brighter walkways.",
-        bio: "Retired electrician and long-time volunteer on the building safety committee.",
-        manifesto: "- LED lighting on every path.\n- A residents' WhatsApp for urgent repairs.",
+        name: "Kavita Devi",
+        party: "Jan Pragati Sangh (demo)",
+        color: "#1f9d55",
+        tagline: "A working hospital within 5 km of every home.",
+        bio: "Fictional demo candidate. Nurse for 18 years at a district hospital.",
+        manifesto: "- 24-hour emergency ward.\n- Free ambulance number that actually answers.",
         weight: 0.35,
       },
       {
-        name: "Lucía Romero",
+        name: "Gurpreet Singh",
         color: "#db2777",
-        tagline: "A community room open to every age.",
-        bio: "Parent of two and organiser of the summer courtyard fair.",
-        manifesto: "- Kids' homework club on weekday afternoons.\n- Monthly potluck in the community room.",
+        tagline: "Independent. Roads that last.",
+        bio: "Fictional demo candidate. Transport business owner.",
+        manifesto: "- Public road-quality audits.\n- Contractor blacklists published online.",
         weight: 0.25,
       },
     ],
   },
   {
-    slug: "harbourside-chess-club-captain-2026",
-    title: "Harbourside Chess Club Captain 2026",
-    category: "Club",
-    timezone: "Australia/Sydney",
-    description:
-      "Members elect the club captain, who picks the league teams, runs Tuesday club nights and represents Harbourside at the state association.",
-    rules: "Members only, one vote each.\nResults stayed sealed until voting closed.",
+    slug: "new-delhi-janmat-2026",
+    title: "New Delhi Janmat 2026",
+    seat: ["dl", "new-delhi"],
+    description: "A closed opinion poll for the New Delhi seat. The results are final." + DEMO_NOTE,
+    rules: RULES + "\nResults stayed sealed until voting closed.",
     startAt: new Date(now - 21 * DAY),
     endAt: new Date(now - 14 * DAY),
     resultsVisibility: "AFTER_CLOSE",
@@ -233,27 +236,29 @@ const ELECTIONS: ElectionSeed[] = [
     votes: 64,
     candidates: [
       {
-        name: "Hannah Weiss",
+        name: "Ananya Kapoor",
+        party: "Lok Seva Party (demo)",
         color: "#2563eb",
-        tagline: "More juniors, more league wins.",
-        bio: "Club champion 2024, FIDE 2010. Coaches the junior squad on Saturdays.",
-        manifesto: "- Junior coaching twice a week.\n- A second team in the state league.",
+        tagline: "Cleaner air, starting with buses.",
+        bio: "Fictional demo candidate. Urban planner.",
+        manifesto: "- Electric buses on every route.\n- Dust control on all construction sites.",
         weight: 0.48,
       },
       {
-        name: "Kwame Asante",
+        name: "Rajesh Malhotra",
+        party: "Nagrik Vikas Dal (demo)",
         color: "#059669",
-        tagline: "Online blitz nights all winter.",
-        bio: "Club secretary for three years; set up the club's online arena.",
-        manifesto: "- Weekly online blitz.\n- Simuls with visiting masters each season.",
+        tagline: "Markets and metro, working together.",
+        bio: "Fictional demo candidate. Former market association secretary.",
+        manifesto: "- Last-mile shuttles from metro stations.\n- Parking apps for the main markets.",
         weight: 0.34,
       },
       {
-        name: "Ivan Petrov",
+        name: "Imran Siddiqui",
         color: "#9333ea",
-        tagline: "Back to basics: great club nights.",
-        bio: "Member since 1998 and arbiter at the Harbourside Open.",
-        manifesto: "- New boards and clocks.\n- A monthly rapid tournament with prizes.",
+        tagline: "Independent. Water bills you can read.",
+        bio: "Fictional demo candidate. Chartered accountant.",
+        manifesto: "- Simple monthly water bills.\n- Public complaint tracker.",
         weight: 0.18,
       },
     ],
@@ -312,16 +317,18 @@ async function seedElection(spec: ElectionSeed, creatorId: string, reviewerId: s
     });
   }
 
+  const [stateSlug, seatSlug] = spec.seat;
+  const seat = await db.constituency.findFirstOrThrow({ where: { slug: seatSlug, state: { slug: stateSlug } } });
   const election = await db.election.create({
     data: {
       creatorId,
       slug: spec.slug,
       title: spec.title,
       description: spec.description,
-      category: spec.category,
+      constituencyId: seat.id,
       bannerUrl: await image(bannerSvg(spec.candidates.map((c) => c.color)), "banner"),
       rules: spec.rules,
-      timezone: spec.timezone,
+      timezone: "Asia/Kolkata",
       startAt: spec.startAt,
       endAt: spec.endAt,
       resultsVisibility: spec.resultsVisibility,
@@ -334,7 +341,7 @@ async function seedElection(spec: ElectionSeed, creatorId: string, reviewerId: s
       createdAt,
       candidates: { create: candidates },
     },
-    include: { candidates: { orderBy: { sortOrder: "asc" } } },
+    include: { candidates: { orderBy: { sortOrder: "asc" } }, constituency: { include: { state: true } } },
   });
 
   await db.electionRevision.create({
@@ -364,7 +371,7 @@ async function seedElection(spec: ElectionSeed, creatorId: string, reviewerId: s
         electionId: election.id,
         reviewerId,
         action: "APPROVE",
-        comment: "Clear rules and complete candidate profiles. Approved.",
+        comment: "Right seat, all main candidates on the ballot, nothing abusive. Approved.",
         createdAt: reviewedAt!,
       },
     });
@@ -398,6 +405,8 @@ async function seedElection(spec: ElectionSeed, creatorId: string, reviewerId: s
 }
 
 async function main() {
+  const seats = await importSeats(db);
+  console.log(`✔ Seats: ${seats.states} states, ${seats.created} added, ${seats.updated} updated`);
   const admin = await upsertUser(DEMO.admin, "ADMIN");
   const staff = await upsertUser(DEMO.staff, "STAFF");
   const creator = await upsertUser(DEMO.creator, "CREATOR");

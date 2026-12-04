@@ -6,7 +6,7 @@ const FIELDS: [keyof Omit<ElectionSnapshot, "candidates">, string][] = [
   ["title", "Title"],
   ["slug", "Link"],
   ["description", "Description"],
-  ["category", "Category"],
+  ["constituencyId", "Seat"],
   ["bannerUrl", "Banner"],
   ["rules", "Rules"],
   ["timezone", "Time zone"],

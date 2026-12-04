@@ -1,8 +1,8 @@
-# Inkmark — community elections
+# Janmat — opinion polls for every Vidhan Sabha seat
 
-Inkmark runs ballots for clubs, colleges, societies, residents' associations and awards. Organisers build a campaign, staff review it, and anyone with the link can vote without an account. Results update live or stay sealed until voting closes.
+Janmat runs public opinion polls for India's 4,123 Vidhan Sabha (state assembly) seats. Anyone can sign up and start a poll for a seat. Staff review it, and it goes live only after approval. Voters find their seat by state or by search, and vote once without an account. Each seat has at most one upcoming or live poll at a time.
 
-> **Not for legally binding public elections.** Voters are anonymous and unregistered, so Inkmark can make duplicate voting hard but cannot make it impossible. See [Voting integrity](#voting-integrity-and-its-limits).
+> **Unofficial and not an election.** Janmat isn't connected with the Election Commission of India, and its results reflect only the people who chose to vote. Voters are anonymous and unregistered, so duplicate voting is hard but not impossible. See [Voting integrity](#voting-integrity-and-its-limits) and [Before launch](#before-launch).
 
 ## Quick start
 
@@ -12,7 +12,7 @@ Needs Node 20+ and Docker.
 docker compose up -d          # Postgres 17 on localhost:5455
 npm i                         # also runs `prisma generate`
 npx prisma migrate dev        # creates the schema
-npm run seed                  # demo users, 3 elections, generated images
+npm run seed                  # all 4,123 seats, demo users, 3 demo polls, generated images
 npm run dev                   # http://localhost:3000
 ```
 
@@ -20,41 +20,42 @@ There's no `.env` on a fresh clone, so the scripts and the dev server fall back 
 
 Demo accounts from the seed:
 
-| Role           | Sign in at     | Email                                         | Password                                         |
-| -------------- | -------------- | --------------------------------------------- | ------------------------------------------------ |
-| Admin          | `/admin/login` | `ADMIN_EMAIL` (default `admin@inkmark.local`) | `ADMIN_PASSWORD` (default `ChangeMe-Admin-2026`) |
-| Staff reviewer | `/staff/login` | `staff@inkmark.local`                         | `Staff-Demo-2026`                                |
-| Organiser      | `/login`       | `organiser@inkmark.local`                     | `Organiser-Demo-2026`                            |
+| Role           | Sign in at     | Email                                        | Password                                         |
+| -------------- | -------------- | -------------------------------------------- | ------------------------------------------------ |
+| Admin          | `/admin/login` | `ADMIN_EMAIL` (default `admin@janmat.local`) | `ADMIN_PASSWORD` (default `ChangeMe-Admin-2026`) |
+| Staff reviewer | `/staff/login` | `staff@janmat.local`                         | `Staff-Demo-2026`                                |
+| Organiser      | `/login`       | `organiser@janmat.local`                     | `Organiser-Demo-2026`                            |
 
-The seeded elections:
+The seeded polls use fictional candidates and parties marked "(demo)":
 
-- **Riverside College Students' Union President 2026:** live, with results shown during voting.
-- **Maple Court Residents' Association Chair:** waiting in the review queue.
-- **Harbourside Chess Club Captain 2026:** closed, with final results.
+- **Lucknow Central Janmat 2027** (`/up/lucknow-central`): live, with results shown during voting.
+- **Patna Sahib Janmat 2027** (`/br/patna-sahib`): waiting in the review queue.
+- **New Delhi Janmat 2026** (`/dl/new-delhi`): closed, with final results.
 
-Running `npm run seed` again resets these. `npm run seed:admin` only creates or updates the admin account from `ADMIN_*`, which is what you want in production.
+Running `npm run seed` again resets these and leaves the seats as they are. `npm run seed:admin` only creates or updates the admin account from `ADMIN_*`, which is what you want in production.
 
 In development, emails aren't sent. They're printed in the terminal and saved as JSON in `.dev-mail/`; that's where verification codes are. To see them rendered, run `docker compose --profile mail up -d`, set `SMTP_HOST=localhost` and `SMTP_PORT=1025`, and open http://localhost:8025.
 
 ## What's inside
 
-| Panel                      | Who                 | What they can do                                                                                                                                                                                                                                                           |
-| -------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public (`/`, `/elections`) | Anyone              | Browse, read candidates, vote with no account, see results, embed a ballot (`/embed/<slug>`)                                                                                                                                                                               |
-| Organiser (`/dashboard`)   | Registered creators | Verify email (link or 6-digit code), build campaigns in a 3-step wizard (drag to reorder, live preview), submit, read reviewer feedback, resubmit, share with a link, QR code or embed                                                                                     |
-| Staff (`/staff`)           | Invited reviewers   | Review queue with tabs, full preview, what-changed diff between revisions, approve / reject (reason required) / request changes (comment required), per-candidate flags                                                                                                    |
-| Admin (`/admin`)           | Site admin          | Everything staff can do, plus: dashboard, users (ban, unban, resend verification), staff (invite, disable), any election (edit before votes, suspend, lift suspension, close now, per-network vote limit), email template editor, audit log with CSV export, site settings |
+| Panel                                                   | Who                 | What they can do                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public (`/`, `/seats`, `/<state>/<seat>`, `/elections`) | Anyone              | Find a seat by state or search, see its current poll or start one, read candidates, vote with no account, see results, embed a ballot (`/embed/<slug>`)                                                                                                                                                                       |
+| Organiser (`/dashboard`)                                | Registered creators | Verify email (link or 6-digit code), pick a seat, build campaigns in a 3-step wizard (drag to reorder, live preview), submit, read reviewer feedback, resubmit, share with a link, QR code or embed                                                                                                                           |
+| Staff (`/staff`)                                        | Invited reviewers   | Review queue with tabs, full preview, what-changed diff between revisions, approve / reject (reason required) / request changes (comment required), per-candidate flags, other campaigns for the same seat                                                                                                                    |
+| Admin (`/admin`)                                        | Site admin          | Everything staff can do, plus: dashboard, users (ban, unban, resend verification), staff (invite, disable), any election (edit before votes, suspend, lift suspension, close now, per-network vote limit), email template editor, audit log with CSV export, site settings, per-state silence-period freeze (`/admin/states`) |
 
 **Stack:** Next.js 16 (App Router, TypeScript strict), PostgreSQL + Prisma 7, Tailwind 4 + shadcn/ui (Base UI) + Lucide, Framer Motion, GSAP ScrollTrigger, Lenis, canvas-confetti, Recharts, iron-session + argon2id, Nodemailer, Zod + react-hook-form, sharp, FingerprintJS (open source), node-cron, Vitest, Playwright.
 
 ```
 prisma/            schema, migrations (incl. the vote-immutability trigger), seed
-scripts/           seed-admin, env loader
+prisma/data/       seats.json: every state and Vidhan Sabha seat, from the Election Commission
+scripts/           seed-admin, env loader, seats:fetch, seats:import
 server.mjs         thin Node server around Next (strips spoofable X-Forwarded-* headers)
 src/app/           routes: (public) (auth) (creator) staff/ admin/ embed/ api/
 src/components/    UI by area: landing, election, voting, results, creator, review, admin
 src/emails/        HTML email templates (overridable from /admin/email-templates)
-src/lib/           domain logic: rbac, elections/*, voting/*, auth/*, mail, storage, scheduler, rate-limit
+src/lib/           domain logic: rbac, elections/*, voting/*, seats/*, auth/*, mail, storage, scheduler, rate-limit
 tests/             unit/ integration/ (Vitest), e2e/ (Playwright)
 ```
 
@@ -73,15 +74,23 @@ DRAFT ──submit──▶ PENDING_REVIEW ──approve──▶ APPROVED ─�
 - Each submission saves a revision snapshot. Reviewers see what changed since the last one, and creators see every comment.
 - Every status change emails the organiser. Templates can be edited in `/admin/email-templates`.
 
+## Seats
+
+- **The seat list is fixed.** `prisma/data/seats.json` holds 31 legislatures (28 states plus Delhi, Puducherry and Jammu & Kashmir) and 4,123 seats, with English and local-script names and districts. It comes from the Election Commission's voter-portal API, and every state's count is checked against the official total.
+- **Updating it:** `npm run seats:fetch` downloads the list again and refuses to write it if any count is off. `npm run seats:import` then adds new seats and updates changed names; it is safe to run repeatedly. After a delimitation, read the `ponytail:` note in `src/lib/seats/import.ts` first, because seats are matched by state and number.
+- **SC/ST reservation isn't shown.** The source marks it on only a few seats, so it's left out everywhere.
+- **One poll per seat.** A seat can have at most one APPROVED or LIVE poll. A partial unique index in Postgres enforces this, so two reviewers approving at once can't both succeed; the loser gets "seat busy". Submitting is also refused while the seat is busy. Once the poll closes, or is suspended, anyone can start a new one.
+- **Election silence period.** Sections 126 and 126A of the Representation of the People Act restrict election matter and exit-poll results around polling. In `/admin/states`, an admin sets a freeze window (IST) for one, several or all states. During it, voting is refused and every vote count and result for that state's polls is hidden: pages, embeds, the results API and the closing email. It lifts on its own when the window ends. The windows must be set from the ECI schedule each time; nothing fetches them.
+
 ## Voting integrity and its limits
 
 Voters don't sign up, so "one person, one vote" is enforced with three independent signals (option A). A vote is refused if any of them has already voted in that election:
 
-| Signal                 | How                                                                                                                                                     | Stops                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **Voter cookie**       | Random ID in a signed (`HMAC-SHA256`), `httpOnly`, `SameSite=Lax` cookie `voter_token`, valid for a year                                                | Voting twice from the same browser                                            |
-| **Device fingerprint** | FingerprintJS open-source `visitorId`, computed in the browser                                                                                          | Clearing cookies, private windows, other browsers on the same device (mostly) |
-| **Network**            | Client IP (IPv6 grouped by /64), limited to `maxVotesPerIp` votes per election. Defaults to 1; admins can change it per election, e.g. for campus Wi-Fi | One person using many browsers or devices on the same network                 |
+| Signal                 | How                                                                                                                                                                                                  | Stops                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Voter cookie**       | Random ID in a signed (`HMAC-SHA256`), `httpOnly`, `SameSite=Lax` cookie `voter_token`, valid for a year                                                                                             | Voting twice from the same browser                                            |
+| **Device fingerprint** | FingerprintJS open-source `visitorId`, computed in the browser                                                                                                                                       | Clearing cookies, private windows, other browsers on the same device (mostly) |
+| **Network**            | Client IP (IPv6 grouped by /64), limited to `maxVotesPerIp` votes per election. Defaults to 5, because mobile carriers put many phones behind one address (CGNAT); admins can change it per election | One person using many browsers or devices on the same network                 |
 
 How it's enforced:
 
@@ -99,13 +108,13 @@ How it's enforced:
 
 - Someone with several devices on different networks (phone on mobile data, laptop at home) can vote once from each.
 - Fingerprints are probabilistic. Two identical phones of the same model can collide, and so can a corporate fleet of identical laptops. The voter then gets "already voted".
-- Shared networks (dorms, offices, CGNAT on mobile carriers) make the per-network limit too strict. Raise `maxVotesPerIp` for those elections; that weakens this one signal.
-- Anyone determined can rotate VPNs, use anti-fingerprinting browsers and clear cookies. Expect "good enough for a club vote", not "audit-grade".
+- The per-network limit is a trade-off. At 5, up to 5 people on one network can vote, and so can one person with 5 browsers that fingerprint differently. Lower it for a poll under attack; raise it if real voters are being refused.
+- Anyone determined can rotate VPNs, use anti-fingerprinting browsers and clear cookies. Expect "a fair opinion poll", not "audit-grade".
 - Results are only as private as the server. Votes aren't linked to people, but the operator controls the database.
 
 ### Upgrade path: email one-time codes
 
-For elections that need one vote per verified person (members only, or anyone with an address on `@college.edu`), swap the strategy. Voting goes through a single interface, `VoterVerificationStrategy` in `src/lib/voting/strategy.ts`:
+For polls that need one vote per verified person, swap the strategy. (Phone OTP was considered and left out for now.) Voting goes through a single interface, `VoterVerificationStrategy` in `src/lib/voting/strategy.ts`:
 
 ```ts
 export interface VoterVerificationStrategy {
@@ -195,6 +204,7 @@ npm run lint && npm run typecheck && npm run format:check
   - Ballot and voter-cookie signatures: tampering, expiry, forgery.
   - CSRF, client IP handling with and without `TRUST_PROXY`.
   - CSV injection, result percentages and ties, the revision diff, the email HTML sanitiser and text contrast.
+- **Seat tests** (`tests/unit/seats.test.ts`, `tests/integration/seats.test.ts`): seats.json integrity (31 legislatures, 4,123 seats, numbered 1 to n, unique slugs), name cleaning and search, the freeze window, three simultaneous approvals on one seat (exactly one wins), submitting to a busy seat, and a frozen state refusing votes and hiding results.
 - **Integration tests** (`tests/integration/voting.test.ts`), against real Postgres:
   - Duplicate cookie, fingerprint and network.
   - Per-network limits and the missing or forged voter cookie.
@@ -203,17 +213,21 @@ npm run lint && npm run typecheck && npm run format:check
   - Storage: only hashes are stored, hashes are scoped per election, and the immutability trigger works.
 - **E2E smoke test** (`tests/e2e/smoke.spec.ts`):
   1. Register, then verify with the emailed code.
-  2. Create an election and submit it through the wizard.
-  3. A staff reviewer approves it.
-  4. A voter votes and sees the confirmation.
-  5. Reloading shows "already voted", and a fresh browser profile on the same device is refused.
-  6. The results API counts exactly 1 vote.
+  2. Search for Worli, open the seat page, see "no poll", and start one with the seat preselected.
+  3. Create the poll and submit it through the wizard.
+  4. A staff reviewer approves it.
+  5. A voter votes on the seat page and sees the confirmation.
+  6. Reloading shows "already voted". With the network limit set to 1, a fresh browser profile is refused.
+  7. The results API counts exactly 1 vote.
+
+On Windows, run Vitest from a shell whose current directory starts with an uppercase `C:\`. From a lowercase `c:\` path every test file fails with "failed to find the current suite".
 
 ## Deploying
 
 ```bash
 npm ci
 npx prisma migrate deploy
+npm run seats:import        # loads the 4,123 seats (safe to re-run)
 npm run seed:admin          # once, with ADMIN_* set
 npm run build
 npm start                   # node server.mjs --prod, port $PORT (default 3000)
@@ -226,3 +240,12 @@ npm start                   # node server.mjs --prod, port $PORT (default 3000)
   - The mail queue retries in-process; mail still queued at shutdown is lost. Use a job queue if that matters.
   - The in-process scheduler should run on one instance only, or use the cron route.
 - Back up Postgres. Votes and the audit log are the record of each election.
+
+## Before launch
+
+Open items that need the client's decision. The code has placeholders for each.
+
+- **Legal text.** The disclaimer (`DISCLAIMER` in `src/lib/constants.ts`, shown in the footer and on `/about#legal`) is a draft pending legal review. Terms of use and a privacy notice under the DPDP Act are still to be written.
+- **Name and branding.** "Janmat" and the tick logo are placeholders. Whether the client's name appears on the site is undecided.
+- **Email domain.** `MAIL_FROM` defaults to `no-reply@janmat.local`. Pick a real domain and set up SPF, DKIM and DMARC, or verification codes will land in spam.
+- **Silence periods.** Someone has to enter each state's freeze window in `/admin/states` when the ECI announces poll dates.

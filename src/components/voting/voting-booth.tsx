@@ -13,7 +13,7 @@ import { Portal } from "@/components/voting/portal";
 import { CheckDraw } from "@/components/animation/check-draw";
 import { api, ApiError } from "@/lib/api-client";
 import type { CandidateView, ElectionView } from "@/lib/elections/dto";
-import { cn, readableOn } from "@/lib/utils";
+import { cn, formatDateTime, readableOn } from "@/lib/utils";
 
 type Phase = "choose" | "confirm" | "submitting" | "done";
 
@@ -72,7 +72,7 @@ export function VotingBooth({
   const [blocked, setBlocked] = useState<string | null>(null);
   const honeypot = useRef<HTMLInputElement>(null);
 
-  const live = election.status === "LIVE";
+  const live = election.status === "LIVE" && !election.frozenUntil;
   const canVote = live && !voted && !blocked;
   const choice = election.candidates.find((c) => c.id === selected) ?? null;
 
@@ -95,7 +95,7 @@ export function VotingBooth({
         setBlocked(message);
         setPhase("choose");
         setSelected(null);
-      } else if (code === "BALLOT_EXPIRED" || code === "CLOSED" || code === "NOT_OPEN") {
+      } else if (code === "BALLOT_EXPIRED" || code === "CLOSED" || code === "NOT_OPEN" || code === "FROZEN") {
         toast.error(message);
         setPhase("choose");
         router.refresh();
@@ -251,6 +251,17 @@ function BallotNotice({
         <ShieldCheck className="text-live size-5 shrink-0" />
         <span>
           <strong>Your vote is in.</strong> Thanks for taking part. {results}
+        </span>
+      </>
+    );
+  } else if (election.frozenUntil) {
+    tone = "border-upcoming/50 bg-upcoming/10";
+    body = (
+      <>
+        <Lock className="text-upcoming size-5 shrink-0" />
+        <span>
+          <strong>Paused for the election silence period.</strong> Voting and results in {election.seat.stateName} are
+          paused until {formatDateTime(election.frozenUntil, election.timezone)}, as election law requires.
         </span>
       </>
     );
