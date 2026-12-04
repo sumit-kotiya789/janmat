@@ -175,8 +175,8 @@ export const voteSchema = z.object({
   candidateId: z.string().min(1).max(40),
   fingerprint: z.string().min(8).max(128),
   formToken: z.string().min(10).max(300),
-  /** honeypot: must stay empty */
-  website: z.string().max(0).optional().default(""),
+  /** honeypot: real voters never see this field; the service rejects any value without saying why */
+  website: z.string().max(500).optional().default(""),
 });
 
 // ─── Admin ─────────────────────────────────────────────────────────────

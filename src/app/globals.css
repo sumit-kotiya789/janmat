@@ -330,3 +330,9 @@ html.lenis body {
   padding: 0.1em 0.35em;
   font-size: 0.9em;
 }
+
+@keyframes marquee {
+  to {
+    transform: translateX(-33.333%);
+  }
+}
