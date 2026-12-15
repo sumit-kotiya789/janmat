@@ -51,3 +51,6 @@ next-env.d.ts
 
 # MapLibre worker, copied on postinstall
 /public/vendor/
+
+# promo video renders
+/promo/out/
