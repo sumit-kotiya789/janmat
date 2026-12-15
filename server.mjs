@@ -34,7 +34,9 @@ const { default: next } = await import("next");
 
 const trustProxy = process.env.TRUST_PROXY === "true";
 const port = Number(process.env.PORT ?? 3000);
-const hostname = process.env.HOST ?? "0.0.0.0";
+// Unset: listen on IPv6 and IPv4 like `next start`. Binding only 0.0.0.0 made every "localhost" connection
+// (tried as ::1 first on Windows) fail over to IPv4, about 200 ms per connection.
+const hostname = process.env.HOST;
 
 const app = next({ dev: !prod, hostname, port });
 const handle = app.getRequestHandler();

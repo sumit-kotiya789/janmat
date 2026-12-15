@@ -229,7 +229,7 @@ export function Hero({ stats }: { stats: Stats }) {
               href="/seats"
               className="text-muted-foreground hover:text-foreground inline-flex h-10 items-center text-sm font-semibold underline-offset-4 hover:underline"
             >
-              Or browse by state
+              Or find it on the map
             </Link>
           </motion.div>
           <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6">

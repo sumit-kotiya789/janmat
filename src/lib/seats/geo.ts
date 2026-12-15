@@ -13,6 +13,24 @@ export function seatPoint(stateSlug: string, number: number) {
   return p ? { point: [p[0], p[1]] as [number, number], approx: p.length === 3 } : null;
 }
 
+/**
+ * For the seat map: which seats have an upcoming or live poll, and a point for each seat without a
+ * boundary (Assam and J&K after their new delimitation, and a few unmatched seats), keyed by state and number.
+ */
+export async function explorerSeats() {
+  const active = await seatActivity({});
+  const rows = await db.constituency.findMany({
+    where: { id: { in: [...active.keys()] } },
+    select: { id: true, number: true, state: { select: { slug: true } } },
+  });
+  const activity: Record<string, Record<number, "LIVE" | "APPROVED">> = {};
+  for (const r of rows) (activity[r.state.slug] ??= {})[r.number] = active.get(r.id)!;
+  const approx: Record<string, Record<number, [number, number]>> = {};
+  for (const [state, seats] of Object.entries(POINTS))
+    for (const [no, p] of Object.entries(seats)) if (p.length === 3) (approx[state] ??= {})[+no] = [p[0], p[1]];
+  return { activity, approx };
+}
+
 const stateSeats = cache((stateSlug: string) =>
   db.constituency.findMany({
     where: { state: { slug: stateSlug } },

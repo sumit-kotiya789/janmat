@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CSRF_COOKIE, CSRF_HEADER, VOTER_COOKIE } from "@/lib/constants";
+import { CSRF_COOKIE, CSRF_HEADER, SATELLITE_TILES, VOTER_COOKIE } from "@/lib/constants";
 import { issueVoterToken, verifyVoterToken } from "@/lib/voting/voter-token";
 import { checkCsrf } from "@/lib/csrf";
 
@@ -7,6 +7,8 @@ const isDev = process.env.NODE_ENV !== "production";
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Endpoints authenticated by something other than a browser session.
 const CSRF_EXEMPT = ["/api/cron/tick"];
+// The seat map's imagery host (MapLibre fetches tiles, then draws them as images).
+const TILES = URL.canParse(SATELLITE_TILES) ? ` ${new URL(SATELLITE_TILES).origin}` : "";
 
 function buildCsp(nonce: string, embeddable: boolean) {
   return [
@@ -14,9 +16,9 @@ function buildCsp(nonce: string, embeddable: boolean) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     // Inline style attributes are required by the animation libraries (Framer Motion, GSAP, Recharts).
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${TILES}`,
     "font-src 'self' data:",
-    `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${TILES}${isDev ? " ws: wss:" : ""}`,
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "object-src 'none'",
